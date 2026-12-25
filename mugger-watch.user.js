@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Mugger Watch
 // @namespace    torn.muggerwatch
-// @version      2.1.0
+// @version      2.2.0
 // @description  Trip safety for Torn: follows known muggers by country, checks your cash and blood bags before you fly, and shows which muggers you can beat with FFScouter. PC and Torn PDA. Read-only: every attack is your own tap.
 // @match        https://www.torn.com/*
 // @grant        GM_xmlhttpRequest
@@ -22,7 +22,7 @@
  */
 (function () {
   'use strict';
-  const V = '2.1.0';
+  const V = '2.2.0';
   // Tampermonkey gives a script with permissions its own window. The flag sits on the page's, so two copies see each other.
   const PAGE = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
   const size = function (v) { return String(v).split('.').reduce(function (a, n) { return a * 1000 + (Number(n) || 0); }, 0); };
@@ -91,7 +91,7 @@
   const TOP = '1618610,1000524,1395147,2471842,3452107,674469,8491,2549859,422812,1953860,3342314,1441750,2695126,692756,280841,1352251,2190940,2561128,2545616,671176,2697208,569589,1580562,1389080,1994581,1763498,2270331,3108944,2057854,3186779,2192688,552462,1545819,2672297,1690243,2685588,1762008,531427,575944,2166235,924001,1901987,2803301,2737756,204836,2439422,2727592,3384920,1616859,2104424,645656,2187764,3452621,2737541,1606156,2546369,318855,2067364,282802,3162586,3508574,165392,283351,2049725,390615,2698166,1694752,2807164,1266413,2402357,1145056,3692871,2010062,2054969,2733267,2774613,3549321,455068,3223482,473700,2807682,3644250,3866445,2830707,1439845,3904141,2724783,1483137,3333632,2658357,3404836,874064,3928653,239119,1758760,1874738,2551155,2442882,1974447,2807954,179208,453406,3946265,439132,2049985,343124,3711610,1631809,2173250,2274960,1977555,3444778,2628768,3818904,1835702,2809861,2058388,2411345,3031314,2795815,1726603,3387423,2032117,3789655,1740695,2600347,3163623,56713,84976,1631210,3191064,2662150,484640,3214737,2598803,921891,1262874,3054822,511272,2632240,2041946,2195501,2792949,567,3570441,2098596,3378701,2683621,2905417,2873277,1927218,2190956,1952482,2837805,3938735,1829029,2646829,2620969,3182393,732810,3133930,3309011,1694852,3340978,3709924,3453365,216599,2031063,2154118,2042404,2616736,2208584,1879587,30576,141605,3426956,3335859,1600795,4111089,1961575,1712182,1868288,2507934,2803473,163596,3275003,1161626,3818328,2043829,2620167,3369777,485219,2131542,2499383,3144254,2777650,2797339,1943686,2562154,182780,2877964,2930086,2220919,3166143,1895124,48911,834584,1320165,3459156,2487783,1097729,3696648,1966294,3923153,2318723,988984,2029956,3576969,2127595,2448054,3161231,2029519,1507037,3054747,2216464,2650329,2093611,1950421,2562613,944731,710249,1521545,4012935,926175,1014409,1513571,2430598,21666,3846613,1644491,2665845,3637232,2012173,2585382,2168140,2946047,2870610,2275570,3848238,509388';
 
   /* ---------- storage ---------- */
-  const CFG0 = { key: '', list: {}, skip: {}, country: 'Japan', buy: {}, spare: 5, perMin: 40, sound: true, on: true, big: 50, en: 100, ab: 5, tags: ['Buy mugger', 'Overseas'], ff: false, ffKey: '', ffMax: 3, al: true, soft: false, auto: true };
+  const CFG0 = { key: '', list: {}, skip: {}, country: 'Japan', buy: {}, spare: 5, perMin: 40, sound: true, on: true, big: 50, en: 100, ab: 5, tags: ['Buy mugger', 'Overseas'], ff: false, ffKey: '', ffMax: 3, al: true, soft: false, auto: true, lock: true };
   const STATE0 = { me: null, ppl: {}, last: 0, hold: 0, err: '', lv: 0, alerts: {}, banner: '', ping: 0, mute: 0 };
   const mem = {};
   let rev = 0;
@@ -566,9 +566,17 @@
     if (sit.phase === 'out') return sit.me.arr && sit.me.arr > Date.now() + 90000 ? 2 * MIN : 10000;
     return active() ? MIN : 5 * MIN;
   }
+  // A flight or a hospital stay starts with a tap. Look at your own status right after it, so the phone alert is set
+  // before you lock the phone. Without this it could take a minute.
+  let soon = [];
+  document.addEventListener('click', function () {
+    const c = getCfg(), there = situation(c, getState()).phase === 'abroad', now = Date.now();
+    if (app() && c.lock && (there || onTravel())) soon = there ? [now + 2500] : [now + 2500, now + 9000];
+  }, true);
   let turn = 0;
   function nextJob() {
     const c = getCfg(), s = getState(), st = getStats(), sit = situation(c, s), now = Date.now(), q = getQueue();
+    if (soon.length && now >= soon[0]) { soon.shift(); if (s.me && now - s.me.at > 2000) return checkMe; }
     if (!s.me || now - s.me.at >= meGap(sit)) return checkMe;
     // Looking up new players shares the time with checks, except when you are abroad or about to land.
     const urgent = sit.phase === 'abroad' || (sit.phase === 'out' && sit.me.arr && sit.me.arr - now < 10 * MIN);
@@ -619,7 +627,8 @@
         if (getCfg().on && myKey() && lead()) {
           if (scoresDue()) scores(); // FFScouter has its own limit, so this runs beside the Torn checks
           const job = nextJob();
-          if (job) { await job(); alerts(); continue; }
+          if (job) { await job(); alerts(); ahead(); continue; }
+          ahead();
         }
       } catch (e) {
         if (!e || e.code === undefined) { boom('checking', e); await sleep(20000); } else if (e.own) await sleep(5000);
@@ -645,12 +654,13 @@
   }
   // Alerts stay rare. In the air: once, just before you land. Abroad: when someone new is active and you carry cash,
   // at most every 10 minutes. In hospital: only when your time there is about to end. Nobody is announced twice in a trip.
+  const activeThere = function (c, s, sit, f) { return Object.keys(c.list).filter(function (id) { const p = s.ppl[id]; return threat(p, sit.to) && p.k === 'here' && awake(p) && !(c.soft && beats(id, c, f)); }); };
   function alerts() {
     const c = getCfg(), s = getState(), sit = situation(c, s), me = sit.me, now = Date.now();
     if (sit.phase !== 'out' && sit.phase !== 'abroad') return;
     const f = c.ff ? getScores() : null, left = me.u - now, to = the(sit.to);
     const waking = me.k === 'hosp' && left > 0 && left < 5 * MIN && s.alerts.wake !== me.u;
-    const there = Object.keys(c.list).filter(function (id) { const p = s.ppl[id]; return threat(p, sit.to) && p.k === 'here' && awake(p) && !(c.soft && beats(id, c, f)); });
+    const there = activeThere(c, s, sit, f);
     const news = there.filter(function (id) { return !s.alerts[id]; }), n = news.length;
     const landing = sit.phase === 'out' && !s.alerts.land && (!me.arr || me.arr - now < 6 * MIN);
     const exposed = me.k === 'here' && (me.wal == null || me.wal > RICH) && !(now >= s.ping && now - s.ping < 10 * MIN);
@@ -677,12 +687,58 @@
       if (!(x.banner && x.rank > (muggers ? 2 : 3))) { x.banner = text; x.rank = muggers ? 2 : 3; }
     });
     if (c.sound) beep();
-    const pda = window.flutter_inappwebview;
-    if (pda && pda.callHandler) {
+    const pda = app(), held = (s.phone || {}).hosp;
+    if (pda && !muggers && held && held.ok && held.end === me.u) { /* the phone already has this one, see below */ } else if (pda) {
       try { Promise.resolve(pda.callHandler('scheduleNotification', { title: 'Mugger Watch', subtitle: text, id: 7341, timestamp: Date.now() + 3000, overwriteID: true, launchNativeToast: false, tag: 'mugger-watch' })).catch(function () {}); } catch (e) { /* the banner still shows */ }
     } else if (document.hidden && window.Notification && Notification.permission === 'granted') {
       try { new Notification('Mugger Watch', { body: text, tag: 'mugger-watch' }); } catch (e) { /* the banner still shows */ }
     }
+  }
+
+  /* ---------- alerts on a locked phone ---------- */
+  // Nothing in here runs while Torn is closed or the phone is locked. So as soon as you take off, or go into hospital
+  // abroad, Torn PDA hands the phone an alert for 5 minutes before the end. The phone shows it by itself. It can only say
+  // what was known when it was set, so it asks you to open Torn and look again.
+  const LEAD = 5 * MIN, SLOT = { land: 7342, hosp: 7343 };
+  const app = function () { const p = window.flutter_inappwebview; return p && p.callHandler ? p : null; };
+  const hand = function (name, args) { return within(Promise.resolve(app().callHandler(name, args)), 8000); };
+  function ending(k, c, s, sit) { // when the thing to warn about happens, or 0
+    if (!c.lock || !s.me || !(c.on || s.err)) return 0;
+    if (k === 'hosp') return sit.phase === 'abroad' && sit.me.k === 'hosp' ? sit.me.u : 0;
+    return c.al && !s.mute && !s.alerts.land && sit.phase === 'out' ? sit.me.arr : 0;
+  }
+  let handing = false;
+  async function ahead() {
+    if (!app() || handing) return;
+    handing = true;
+    try {
+      for (const k of Object.keys(SLOT)) {
+        const c = getCfg(), s = getState(), sit = situation(c, s), now = Date.now(), h = (s.phone || {})[k], end = ending(k, c, s, sit), when = end - LEAD, fresh = !h || h.end !== end;
+        const keepIt = function (v) { editState(function (x) { x.phone = x.phone || {}; if (v) x.phone[k] = v; else delete x.phone[k]; }); };
+        if (h && fresh) { // you got out, landed, muted it or your time changed
+          if (h.ok && h.end - LEAD > now) await hand('cancelNotification', { id: SLOT[k] }).catch(function () {});
+          keepIt(null);
+        }
+        if (!end || when < now + 5000) continue; // the alert inside Torn covers the last minutes
+        const who = activeThere(c, s, sit, c.ff ? getScores() : null), n = who.length, to = the(sit.to);
+        const text = (k === 'land' ? 'You land in ' + to + ' at ' + tct(end) + ' TCT. Open Torn and check for muggers first.' : 'Your hospital time in ' + to + ' ends at ' + tct(end) + ' TCT. Open Torn, then fly home or self-hosp again.') +
+          (n ? ' ' + some(n, 'mugger was', 'muggers were') + ' active there at ' + tct(Math.max.apply(null, who.map(function (id) { return s.ppl[id].at; }))) + '.' : '');
+        if (!fresh && (h.ok ? h.text === text || now - h.set < (h.n === n ? 5 * MIN : 10000) : now - h.set < MIN)) continue;
+        let bad = '';
+        try {
+          const r = await hand('scheduleNotification', { title: 'Mugger Watch', subtitle: text, id: SLOT[k], timestamp: when, overwriteID: true, urlCallback: 'https://www.torn.com/page.php?sid=travel', tag: 'mugger-watch',
+            launchNativeToast: fresh || !h.ok, toastMessage: 'Phone alert set for ' + tct(when) + ' TCT', toastColor: 'green', toastDurationSeconds: 4 });
+          if (r && r.status === 'error') bad = String(r.message || 'refused');
+        } catch (e) { bad = String((e && e.message) || e); }
+        keepIt({ end: end, set: now, n: n, text: text, ok: !bad, bad: bad });
+      }
+    } catch (e) { boom('phone alert', e); }
+    handing = false;
+  }
+  function phoneNote(x) {
+    const k = x.sit.phase === 'out' ? 'land' : 'hosp', h = (x.s.phone || {})[k];
+    if (!app() || !h || h.end !== ending(k, x.c, x.s, x.sit) || h.end - LEAD < Date.now()) return '';
+    return '<p class="note">' + (h.ok ? 'Phone alert set for ' + tct(h.end - LEAD) + ' TCT. It comes even if Torn is closed or your phone is locked.' : 'Torn PDA didn\u2019t accept the phone alert, so keep Torn open until you ' + (k === 'land' ? 'land.' : 'leave hospital.')) + '</p>';
   }
 
   /* ---------- trip check ---------- */
@@ -1058,7 +1114,7 @@ ol b{color:var(--ink);font-weight:600}
       const pick = x.sit.phase === 'home' ? '<label>Mugger Watch for a trip to<select data-c="country">' + opts(LANDS, x.c.country) + '</select></label>' : '<b>Mugger Watch</b>';
       const twice = PAGE.__muggerWatch === true ? '<p class="note">Version 1.0 is still installed. Delete it, so the two don\u2019t share your API calls.</p>' : '';
       return '<div class="card">' + twice + '<div class="top">' + pick + btn('open', 'Dashboard', { main: 1 }) + '</div>' + line(x.v, 1) + resume(x.c) +
-        (x.sit.phase === 'back' ? '' : line(cashCheck(x.c, x.s, x.sit, x.t)) + line(x.bag.row)) +
+        (x.sit.phase === 'back' ? '' : line(cashCheck(x.c, x.s, x.sit, x.t)) + line(x.bag.row)) + phoneNote(x) +
         (x.sit.phase !== 'back' && x.near.length ? '<div class="people">' + x.near.slice(0, 5).map(function (id) { return person(id, x); }).join('') + '</div>' : '') + (x.sit.phase !== 'back' && x.near.length > 5 ? btn('open', 'See all ' + x.near.length) : '') + '</div>';
     },
     state: function () {
@@ -1076,7 +1132,7 @@ ol b{color:var(--ink);font-weight:600}
     },
     checks: function () {
       const x = cur, on = x.sit.phase === 'out' || x.sit.phase === 'abroad';
-      return line(x.v, 1) + resume(x.c) + line(cashCheck(x.c, x.s, x.sit, x.t)) + line(x.bag.row) + line(coolCheck(x.s, x.sit)) + (x.s.mute && on ? '<div class="src"><span class="note">Mugger alerts are muted until you\u2019re back in Torn.</span>' + btn('unmute', 'Unmute') + '</div>' : '');
+      return line(x.v, 1) + resume(x.c) + line(cashCheck(x.c, x.s, x.sit, x.t)) + line(x.bag.row) + line(coolCheck(x.s, x.sit)) + phoneNote(x) + (x.s.mute && on ? '<div class="src"><span class="note">Mugger alerts are muted until you\u2019re back in Torn.</span>' + btn('unmute', 'Unmute') + '</div>' : '');
     },
     near: function () {
       const x = cur;
@@ -1255,7 +1311,7 @@ ol b{color:var(--ink);font-weight:600}
       return '<div class="cols"><div class="col"><section class="card"><h2>API key</h2><p class="note">' + (myKey() ? 'A key is set. Paste a new one only to replace it.' : 'Make a Limited key in Torn under Settings, API Keys, then paste it here.') + '</p><span class="pair"><input type="password" data-i="key" autocomplete="off" aria-label="API key" placeholder="16 letters and numbers">' + btn('key', 'Save') + '</span></section>' +
         '<section class="card" data-r="ffset"></section>' +
         '<section class="card"><h2>Alerts</h2>' + tick('al', 'Tell me about active muggers on a trip') + '<p class="note">Once shortly before you land. After that only when someone new is active there while you carry more than $2 million, at most every 10 minutes.</p>' + (c.ff ? tick('soft', 'Leave out the ones I can beat') : '') + tick('sound', 'Sound and vibration') +
-        '<p class="note">You always get told when your hospital time abroad is about to end.</p>' + (window.Notification && !window.flutter_inappwebview ? '<div class="acts">' + btn('notif', 'Allow PC notifications') + '</div>' : '') + '</section></div>' +
+        (app() ? tick('lock', 'Alerts on a locked phone') + '<p class="note">5 minutes before you land, and before your hospital time abroad ends, your phone reminds you to open Torn. After take-off, or after going into hospital, keep Torn open for a few seconds until you see \u201cPhone alert set\u201d. ' + (c.lock ? '' : 'While this is off, alerts only work with Torn open. ') + 'New muggers are only found while Torn is open.</p>' : '<p class="note">You also get told when your hospital time abroad is about to end. On a PC, alerts only work while Torn is open.</p>') + (window.Notification && !window.flutter_inappwebview ? '<div class="acts">' + btn('notif', 'Allow PC notifications') + '</div>' : '') + '</section></div>' +
         '<div class="col"><section class="card"><h2>Checking</h2><div data-r="power"></div>' + tick('auto', 'Look up strangers on the people list abroad') + '<div class="form"><label>Calls a minute<input type="number" inputmode="numeric" min="5" max="80" data-c="perMin" value="' + c.perMin + '"></label><label>Spare cash, %<input type="number" inputmode="numeric" min="0" max="50" data-c="spare" value="' + c.spare + '"></label></div><p class="note">Torn allows 100 calls a minute across all your scripts together. Checking runs only while Torn is open on this device.</p></section>' +
         '<section class="card"><h2>Phone and PC</h2><p class="note">Each device keeps its own list. Copy a backup on one and restore it on the other. Your keys are not in it.</p><div class="acts">' + btn('copy', 'Copy backup') + '</div><label>Restore a backup<textarea data-i="back" placeholder="Paste the backup here"></textarea></label><div class="acts">' + btn('back', 'Restore') + '</div></section>' +
         '<section class="card"><h2>Your data</h2><table class="tos"><tbody><tr><td>Data storage</td><td>Only on this device' + (c.ff ? '. FFScouter keeps its own records, listed in its data policy' : '') + '</td></tr><tr><td>Data sharing</td><td>' + (c.ff ? 'FFScouter gets the player IDs on your list. Nobody else gets anything' : 'Nobody') + '</td></tr><tr><td>Purpose of use</td><td>Your own trips and fights</td></tr>' +
@@ -1459,7 +1515,7 @@ ol b{color:var(--ink);font-weight:600}
   function onClick(e) {
     const b = e.target.closest('[data-a]');
     if (!b || b.disabled) return;
-    try { DO[b.getAttribute('data-a')](b.getAttribute('data-id')); draw(true); } catch (x) { boom('button', x); }
+    try { DO[b.getAttribute('data-a')](b.getAttribute('data-id')); ahead(); draw(true); } catch (x) { boom('button', x); }
   }
   function onChange(e) {
     const t = e.target, k = t.getAttribute('data-c');
@@ -1482,7 +1538,8 @@ ol b{color:var(--ink);font-weight:600}
       else if (k === 'spare') t.value = c.spare = Math.min(50, n);
       else c[k] = n;
     });
-    t.blur(); draw(true);
+    if (k === 'lock') setTab(tab);
+    ahead(); t.blur(); draw(true);
   }
   function onInput(e) {
     const k = e.target.getAttribute('data-i');
@@ -1500,4 +1557,4 @@ ol b{color:var(--ink);font-weight:600}
   });
   }
 })();
-// ===== END OF MUGGER WATCH 2.1.0 (if you can see this line, the whole script was copied) =====
+// ===== END OF MUGGER WATCH 2.2.0 (if you can see this line, the whole script was copied) =====
