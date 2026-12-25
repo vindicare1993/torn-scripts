@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Mugger Watch
 // @namespace    torn.muggerwatch
-// @version      2.2.0
+// @version      2.3.0
 // @description  Trip safety for Torn: follows known muggers by country, checks your cash and blood bags before you fly, and shows which muggers you can beat with FFScouter. PC and Torn PDA. Read-only: every attack is your own tap.
 // @match        https://www.torn.com/*
 // @grant        GM_xmlhttpRequest
@@ -22,7 +22,7 @@
  */
 (function () {
   'use strict';
-  const V = '2.2.0';
+  const V = '2.3.0';
   // Tampermonkey gives a script with permissions its own window. The flag sits on the page's, so two copies see each other.
   const PAGE = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
   const size = function (v) { return String(v).split('.').reduce(function (a, n) { return a * 1000 + (Number(n) || 0); }, 0); };
@@ -91,7 +91,7 @@
   const TOP = '1618610,1000524,1395147,2471842,3452107,674469,8491,2549859,422812,1953860,3342314,1441750,2695126,692756,280841,1352251,2190940,2561128,2545616,671176,2697208,569589,1580562,1389080,1994581,1763498,2270331,3108944,2057854,3186779,2192688,552462,1545819,2672297,1690243,2685588,1762008,531427,575944,2166235,924001,1901987,2803301,2737756,204836,2439422,2727592,3384920,1616859,2104424,645656,2187764,3452621,2737541,1606156,2546369,318855,2067364,282802,3162586,3508574,165392,283351,2049725,390615,2698166,1694752,2807164,1266413,2402357,1145056,3692871,2010062,2054969,2733267,2774613,3549321,455068,3223482,473700,2807682,3644250,3866445,2830707,1439845,3904141,2724783,1483137,3333632,2658357,3404836,874064,3928653,239119,1758760,1874738,2551155,2442882,1974447,2807954,179208,453406,3946265,439132,2049985,343124,3711610,1631809,2173250,2274960,1977555,3444778,2628768,3818904,1835702,2809861,2058388,2411345,3031314,2795815,1726603,3387423,2032117,3789655,1740695,2600347,3163623,56713,84976,1631210,3191064,2662150,484640,3214737,2598803,921891,1262874,3054822,511272,2632240,2041946,2195501,2792949,567,3570441,2098596,3378701,2683621,2905417,2873277,1927218,2190956,1952482,2837805,3938735,1829029,2646829,2620969,3182393,732810,3133930,3309011,1694852,3340978,3709924,3453365,216599,2031063,2154118,2042404,2616736,2208584,1879587,30576,141605,3426956,3335859,1600795,4111089,1961575,1712182,1868288,2507934,2803473,163596,3275003,1161626,3818328,2043829,2620167,3369777,485219,2131542,2499383,3144254,2777650,2797339,1943686,2562154,182780,2877964,2930086,2220919,3166143,1895124,48911,834584,1320165,3459156,2487783,1097729,3696648,1966294,3923153,2318723,988984,2029956,3576969,2127595,2448054,3161231,2029519,1507037,3054747,2216464,2650329,2093611,1950421,2562613,944731,710249,1521545,4012935,926175,1014409,1513571,2430598,21666,3846613,1644491,2665845,3637232,2012173,2585382,2168140,2946047,2870610,2275570,3848238,509388';
 
   /* ---------- storage ---------- */
-  const CFG0 = { key: '', list: {}, skip: {}, country: 'Japan', buy: {}, spare: 5, perMin: 40, sound: true, on: true, big: 50, en: 100, ab: 5, tags: ['Buy mugger', 'Overseas'], ff: false, ffKey: '', ffMax: 3, al: true, soft: false, auto: true, lock: true };
+  const CFG0 = { key: '', list: {}, skip: {}, country: 'Japan', buy: {}, spare: 5, perMin: 40, sound: true, on: true, big: 50, en: 100, ab: 5, tags: ['Buy mugger', 'Overseas'], ff: false, ffKey: '', ffMax: 3, al: true, soft: false, auto: true, lock: true, onProf: true, onLists: true, open: {} };
   const STATE0 = { me: null, ppl: {}, last: 0, hold: 0, err: '', lv: 0, alerts: {}, banner: '', ping: 0, mute: 0 };
   const mem = {};
   let rev = 0;
@@ -805,9 +805,9 @@
   }
   function verdict(c, s, sit, d) {
     const me = sit.me, safe = sit.phase === 'abroad' && me.k === 'hosp', land = safe ? 'They can\u2019t attack you in hospital, and you\u2019re there until ' + tct(me.u) + ' TCT.' : sit.phase === 'out' && me.arr ? 'You land at ' + tct(me.arr) + ' TCT.' : '';
-    if (!myKey()) return ['warn', 'Add your API key to start', 'Open the dashboard, then Settings.'];
+    if (!myKey()) return ['warn', 'Add your API key to start', 'Tap the gear.'];
     if (!c.on) return ['warn', 'Checking is paused', s.err || 'What you see may be old.'];
-    if (!d.n) return ['warn', 'Your mugger list is empty', 'Open the dashboard, then Find.'];
+    if (!d.n) return ['warn', 'Your mugger list is empty', 'Open Find to fill it.'];
     if (sit.phase === 'back' && !dash) return ['ok', 'You\u2019re flying home', 'Checks start again before your next trip.'];
     const off = d.here.length - d.up, on = [off && d.up ? some(off, 'more is', 'more are') + ' there but offline.' : '', d.out.length ? some(d.out.length, 'more is', 'more are') + ' flying there.' : '', d.hosp.length ? some(d.hosp.length, 'more is', 'more are') + ' in hospital there.' : ''].join(' ').trim();
     if (off && !d.up) return ['warn', some(off, 'mugger') + ' in ' + the(sit.to) + ', offline', ['They could come back online at any time.', on, land].join(' ').trim()];
@@ -913,182 +913,203 @@
   }
 
   /* ---------- look ---------- */
+  // One thin line on the page. A tap opens a small panel under it, another tap minimizes it again.
   const CSS = `
-:host{all:initial;display:block;margin:0 0 10px}
+:host{all:initial;display:block;margin:0 0 6px}
 *{box-sizing:border-box;min-width:0}
-.mw{--bg:#050b1a;--pan:#0b1733;--deep:#081127;--line:#1c2c52;--line2:#2f4478;--ink:#eef3ff;--ink2:#b9c5e0;--ink3:#93a4cb;--blue:#4b97ee;--good:#56d394;--care:#f6c65b;--bad:#ff8f8f;
-  color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;text-align:left;-webkit-text-size-adjust:100%}
-h1,h2,p,ol{margin:0;padding:0}
+.mw{--pan:#1a2133;--deep:#121828;--line:#2b3550;--line2:#3b4970;--ink:#e8edf8;--ink2:#a8b4ce;--ink3:#8794b3;--blue:#4b97ee;--good:#57cf92;--care:#efbf52;--bad:#ff8585;
+  color:var(--ink);font:12.5px/1.4 Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;text-align:left;-webkit-text-size-adjust:100%}
+h2,p,ol{margin:0;padding:0}
+b{font-weight:600}
 a{color:#9cc8ff}
 button,input,select,textarea{font:inherit;color:inherit;margin:0}
 button{cursor:pointer}
-:focus-visible{outline:2px solid #9cc8ff;outline-offset:2px}
-.card{background:linear-gradient(180deg,#0d1a3a,#0a1530);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:12px;align-content:start}
-.card:empty,[data-r]:empty{display:none}
-h2{font-size:17px;font-weight:600;line-height:1.25}
-.note{color:var(--ink2);font-size:14px}
-.btn{min-height:44px;padding:0 14px;border:1px solid var(--line2);border-radius:9px;background:#14224a;font-size:15px;font-weight:500;color:var(--ink);white-space:nowrap}
+svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:2px solid #9cc8ff;outline-offset:-2px}
+[data-r]:empty{display:none}
+.box{background:var(--pan);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.bar{display:flex;align-items:center;height:30px;padding-right:0}
+.bar.hot{background:#3d1a22}
+.fold{flex:1 1 auto;align-self:stretch;display:flex;align-items:center;gap:7px;font-size:12px;border:0;background:none;padding:0 0 0 8px;overflow:hidden;white-space:nowrap;text-align:left}
+.fold>svg{width:15px;height:15px;color:var(--ink3);margin-right:-2px}
+.fold>svg.ok{color:var(--good)}.fold>svg.warn{color:var(--care)}.fold>svg.bad{color:var(--bad)}
+.bit{display:flex;align-items:center;gap:4px;overflow:hidden;flex:0 1 auto;color:var(--ink2)}.bit:last-of-type{flex-shrink:50}
+.bit span{overflow:hidden;text-overflow:ellipsis}
+.bit.main{color:var(--ink);font-weight:600;flex-shrink:.2}
+.tog{flex:none;align-self:stretch;width:28px;display:grid;place-items:center;border:0;background:none;padding:0;color:var(--ink3)}
+.tog svg{width:16px;height:16px}
+[aria-expanded=true]>.chev{transform:rotate(180deg)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--ink3);flex:none;display:inline-block}
+.dot.ok{background:var(--good)}.dot.warn{background:var(--care)}.dot.bad{background:var(--bad)}
+.in{max-height:min(58vh,460px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-top:1px solid var(--line)}
+.tabs{position:sticky;top:0;z-index:2;display:flex;gap:1px;background:var(--pan);border-bottom:1px solid var(--line);padding:3px}
+.tabs button{flex:1 1 auto;display:grid;place-items:center;height:26px;border:0;border-radius:4px;background:none;color:var(--ink2);padding:0 5px;white-space:nowrap}
+.tabs button[aria-selected=true]{background:#2d3b63;color:#fff;font-weight:600}
+.tabs svg{width:15px;height:15px}
+main{display:block;padding:0 9px}
+section{padding:8px 0;border-bottom:1px solid var(--line);display:grid;gap:6px}
+h2{font-size:12.5px;font-weight:650;line-height:1.3}
+.note{color:var(--ink2);font-size:11.5px}
+.msg{background:#243056;border-radius:5px;padding:6px 8px;margin-top:8px}
+.msg.bad{background:#4a1f28}
+.chk{display:grid;grid-template-columns:6px minmax(0,1fr);gap:0 8px}
+.chk .dot{margin-top:6px}
+.chk span{color:var(--ink2)}
+.btn{height:26px;padding:0 9px;border:1px solid var(--line2);border-radius:5px;background:#25304d;font-size:12px;font-weight:500;color:var(--ink);white-space:nowrap}
 .btn.main{background:#5a48d6;border-color:#5a48d6;color:#fff;font-weight:600}
-.btn[aria-pressed=true]{background:#2b3d80;border-color:#7d92e0;color:#fff}
+.btn[aria-pressed=true]{background:#3a4c86;border-color:#8496da;color:#fff}
 .btn:disabled{opacity:.5;cursor:default}
-.head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
-.head b{font-size:16px;font-weight:650}
-.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}.top b{font-size:16px;font-weight:650;align-self:center}
-.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line2);border-radius:9px;background:var(--deep);color:var(--ink);font-size:16px;padding:0 10px}
-textarea{padding:10px;height:88px;resize:vertical}
-input::placeholder,textarea::placeholder{color:var(--ink3)}
-input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:#8f7bf2;flex:none}
-label{display:grid;gap:4px;font-size:14px;color:var(--ink2)}
-label.tick{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink)}
-.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.chk{display:grid;grid-template-columns:24px minmax(0,1fr);gap:0 10px;align-items:start}
-.chk svg{width:22px;height:22px;margin-top:1px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--ink3)}
-.chk b{display:block;font-weight:600}
-.chk span{display:block;color:var(--ink2);font-size:14px}
-.chk.ok svg{color:var(--good)}.chk.warn svg{color:var(--care)}.chk.bad svg{color:var(--bad)}
-.chk.big{padding:12px;border-radius:10px;border:1px solid var(--line2);background:var(--deep)}
-.chk.big b{font-size:18px;line-height:1.3}
-.chk.big.ok{background:#0b2a24;border-color:#2a6a4b}.chk.big.warn{background:#33270c;border-color:#80631f}.chk.big.bad{background:#3d1520;border-color:#93404c}
-.mini{display:flex;width:100%;height:44px;align-items:center;justify-content:space-between;gap:10px;padding:0 12px;border-radius:9px;border:1px solid var(--line2);background:var(--deep);font-size:14px;font-weight:600;overflow:hidden}
-.mini span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mini i{font-style:normal;font-weight:500;font-size:14px;color:var(--ink2);flex:none}
-.mini.ok{background:#0b2a24;border-color:#2a6a4b}.mini.warn{background:#33270c;border-color:#80631f}.mini.bad{background:#3d1520;border-color:#93404c}
+.bar .btn{height:22px;flex:none;margin-left:5px}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.acts{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.row>:first-child{flex:1 1 auto}
+.row .btn{flex:none}
+input,select,textarea{width:100%;height:30px;border:1px solid var(--line2);border-radius:5px;background:var(--deep);color:var(--ink);font-size:16px;padding:0 7px}
+textarea{padding:5px 7px;height:52px;resize:vertical}
+input::placeholder,textarea::placeholder{color:var(--ink3);font-size:12.5px}
+input[type=checkbox]{width:16px;height:16px;accent-color:#8f7bf2;flex:none;padding:0}
+label{display:grid;gap:2px;font-size:11.5px;color:var(--ink2)}
+label.tick{display:flex;gap:7px;align-items:center;font-size:12.5px;color:var(--ink);min-height:22px}
+label.side{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center;font-size:12.5px;color:var(--ink)}
+label.rule{grid-template-columns:minmax(0,1fr) 74px 52px;gap:7px;align-items:center;font-size:12.5px;color:var(--ink)}
+label.rule span:last-child{color:var(--ink2);font-size:11.5px}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:center}
+.pair .btn{height:30px}
+.sh{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:none;padding:0;text-align:left;font-weight:600;min-height:20px}
+.sh .chev{width:16px;height:16px;color:var(--ink3)}
+.sb{display:grid;gap:6px}
 .people{display:grid}
 .p{border-top:1px solid var(--line)}
 .p:first-child{border-top:0}
-.prow{display:grid;width:100%;grid-template-columns:62px minmax(0,1fr) auto;gap:0 10px;align-items:start;padding:10px 0;border:0;background:none;text-align:left}
-.st{font-size:13px;font-weight:600;color:var(--ink3);padding-top:2px}
-.st.bad{color:var(--bad)}.st.warn{color:var(--care)}
-.who b{font-weight:600;margin-right:6px;overflow-wrap:anywhere}
-.who small,.fig small{display:block;font-size:13px;color:var(--ink2);line-height:1.4}
-.fig{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.fig b{font-weight:600}
-.tag{display:inline-block;margin:0 4px 3px 0;padding:0 7px;border-radius:6px;background:#1c2d5c;color:#d5e0fa;font-size:12px;line-height:20px;white-space:nowrap}
-.tag.hot{background:#5b1f2b;color:#ffd5d5}.tag.dim{background:#182341;color:var(--ink3)}
-.tag.can{background:#12492f;color:#baf5d3}.tag.risk{background:#4c3a0e;color:#ffe3a0}.tag.hard{background:none;box-shadow:inset 0 0 0 1px #93404c;color:#ffb9b9}
-a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
-.p.go{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center}.prow.one{grid-template-columns:minmax(0,1fr)}
-.more{padding:2px 0 14px;display:grid;gap:12px}
-.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.nums div{font-size:13px;color:var(--ink2);line-height:1.35}
-.nums b{display:block;font-size:17px;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
-.chips .btn{flex:none;font-size:14px;padding:0 12px}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th{font-weight:500;color:var(--ink3);text-align:right;padding:0 0 6px 8px;font-size:13px;line-height:1.3;vertical-align:bottom}
-td{border-top:1px solid var(--line);padding:0 0 0 8px;text-align:right;font-variant-numeric:tabular-nums}
+.r{display:grid;width:100%;height:29px;grid-template-columns:6px minmax(0,1fr) auto minmax(40px,auto);gap:0 8px;align-items:center;border:0;background:none;padding:0;text-align:left;white-space:nowrap}
+.nm{display:flex;align-items:center;gap:6px;overflow:hidden}
+.nm b{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+.s{color:var(--ink2);font-size:11.5px}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+em{font-style:normal;font-size:11px;flex:none}
+.ff{color:var(--ink3)}.ff.can{color:var(--good)}.ff.risk{color:var(--care)}.ff.hard{color:var(--bad)}
+.you{color:#ffc7c7;background:#5b1f2b;border-radius:3px;padding:0 4px;line-height:15px}
+.p.go{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 7px;align-items:center}
+.p.go .btn{height:23px}
+.more{grid-column:1/-1;padding:0 0 9px 14px;display:grid;gap:5px}
+.more p{color:var(--ink2);font-size:11.5px}.more p b{color:var(--ink)}
+.more .btn{height:24px}.more input{height:28px}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;text-align:center;font-size:11px;color:var(--ink2)}
+.nums b{display:block;font-size:14px;color:var(--ink)}
+.chips{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.chips .btn{flex:none;height:23px;padding:0 7px;font-size:11.5px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{font-weight:500;color:var(--ink3);text-align:right;padding:0 0 3px 8px;font-size:11px}
+td{border-top:1px solid var(--line);padding:0 0 0 8px;height:25px;text-align:right;font-variant-numeric:tabular-nums}
 th:first-child,td:first-child{text-align:left;padding-left:0}
-td .btn{border:0;background:none;padding:0;min-height:44px;text-align:left;font-size:15px;white-space:normal;color:var(--ink)}
-tr.on .btn{font-weight:650;color:#c3b8ff}
+td .lk{border:0;background:none;padding:0;height:25px;text-align:left}
+tr.on .lk{font-weight:650;color:#c3b8ff}
 td.bad{color:var(--bad);font-weight:650}td.warn{color:var(--care);font-weight:650}
-.meter{display:block;height:6px;border-radius:3px;background:#1a2a55;margin:3px 0 0 auto;overflow:hidden;width:100%}
-.meter i{display:block;height:100%;border-radius:0 3px 3px 0;background:var(--blue);min-width:2px}
-ol{list-style:none;display:grid;gap:10px;counter-reset:n}
-ol li{counter-increment:n;display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;color:var(--ink2)}
-ol li::before{content:counter(n);width:26px;height:26px;border-radius:50%;background:#2b3d80;color:#fff;font-weight:650;font-size:14px;display:grid;place-items:center}
-ol b{color:var(--ink);font-weight:600}
-.src{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding-top:12px;border-top:1px solid var(--line)}
-.src:first-of-type{border-top:0;padding-top:0}
-.src b{font-weight:600}.src .note{display:block}
-.src.wide{grid-template-columns:minmax(0,1fr)}
-.pair{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
-.rule{grid-template-columns:minmax(0,1fr) 84px 66px;gap:10px;align-items:center;font-size:15px;color:var(--ink)}
-.rule span:last-child{color:var(--ink2);font-size:14px}
-.tos td{text-align:left;padding:8px 8px 8px 0;color:var(--ink2);vertical-align:top}
-.msg{background:#14224a;border:1px solid var(--line2);border-radius:10px;padding:10px 12px;font-size:14px}
-.dash{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483000;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--bg)}
-.dash header,.dash main{max-width:1080px;margin:0 auto;padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
-.dash header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:max(14px,env(safe-area-inset-top,0px));padding-bottom:10px}
-.dash h1{font-size:24px;font-weight:650;line-height:1.15}
-.dash main{display:grid;gap:12px;padding-top:12px;padding-bottom:110px}
-.tabs{position:sticky;top:0;z-index:2;background:#060d20;border-bottom:1px solid var(--line)}
-.tabs div{max-width:1080px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:4px 6px}
-.tabs button{border:0;background:none;color:var(--ink2);min-height:44px;border-radius:9px;font-size:15px;font-weight:500;padding:0 2px}
-.tabs button[aria-selected=true]{background:#1f3164;color:#fff}
-.cols,.col{display:grid;gap:12px;align-content:start}
-@media(min-width:900px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}.nums{grid-template-columns:repeat(6,minmax(0,1fr))}}
-@media(max-width:380px){.tabs button{font-size:14px}.form{grid-template-columns:minmax(0,1fr)}.prow{grid-template-columns:56px minmax(0,1fr) auto}}
-@media(hover:hover){.btn:not(:disabled):hover,.mini:hover{filter:brightness(1.15)}.prow:hover .who b{text-decoration:underline}}
-.ban{position:fixed;left:0;right:0;top:0;z-index:2147483100;background:#8f2416;color:#fff;font-weight:600;display:flex;align-items:center;gap:10px;padding:max(8px,env(safe-area-inset-top,0px)) 12px 8px;pointer-events:none}
-.ban span{flex:1}.ban button{pointer-events:auto;min-height:40px;padding:0 16px;border:0;border-radius:8px;background:#fff;color:#7a1d10;font-weight:650;white-space:nowrap}
-.ban button.alt{background:none;color:#fff;box-shadow:inset 0 0 0 1px #ffffff99;padding:0 12px;font-weight:600}`;
+.tos td{text-align:left;height:auto;padding:4px 8px 4px 0;color:var(--ink2);vertical-align:top;font-size:11.5px}
+.meter{display:block;height:4px;border-radius:2px;background:#26314f;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--blue)}
+ol{list-style:none;display:grid;gap:5px;counter-reset:n}
+ol li{counter-increment:n;display:grid;grid-template-columns:14px minmax(0,1fr);gap:5px;color:var(--ink2)}
+ol li::before{content:counter(n) '.';color:var(--ink3)}
+ol b{color:var(--ink)}
+.foot{padding:6px 9px 7px;color:var(--ink3);font-size:11px}
+.ban{position:fixed;left:0;right:0;top:0;z-index:2147483100;background:#7f2318;color:#fff;font-size:12px;line-height:1.3;display:flex;align-items:center;gap:6px;padding:max(4px,env(safe-area-inset-top,0px)) 5px 4px 10px;pointer-events:none}
+.ban span{flex:1}
+.ban button{pointer-events:auto;height:26px;padding:0 8px;border:0;border-radius:5px;background:#ffffff26;color:#fff;font-size:12px;font-weight:600;white-space:nowrap}
+@media(max-width:374px){.fold{gap:5px;padding-left:6px}.bit{gap:3px}.tabs button{padding:0 3px}}
+@media(min-width:700px){.tabs button{flex:0 0 auto;padding:0 14px}label.side{grid-template-columns:auto 220px;justify-content:start}label.rule{grid-template-columns:auto 74px auto;justify-content:start}label.rule span:first-child{width:220px}}
+@media(hover:hover){input,select,textarea{font-size:12.5px;height:26px}textarea{height:52px}.pair .btn{height:26px}.btn:not(:disabled):hover,.fold:hover,.tog:hover{filter:brightness(1.15)}.r:hover b{text-decoration:underline}}`;
 
-  const ICONS = {
-    ok: '<path d="M4 10.8l4 4 8-9.3"/>',
-    warn: '<path d="M10 3.2L18 17H2z"/><path d="M10 8.2v4M10 14.5v.1"/>',
-    bad: '<circle cx="10" cy="10" r="7.6"/><path d="M10 6v5M10 13.8v.1"/>',
-    q: '<circle cx="10" cy="10" r="7.6"/><path d="M7.9 7.9a2.2 2.2 0 1 1 3.1 2c-.7.3-1 .8-1 1.4M10 13.9v.1"/>',
-  };
+  const svg = function (d, cls) { return '<svg viewBox="0 0 16 16"' + (cls ? ' class="' + cls + '"' : '') + ' aria-hidden="true">' + d + '</svg>'; };
+  const EYE = '<path d="M1.5 8S4 3.6 8 3.6 14.5 8 14.5 8 12 12.4 8 12.4 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>', CHEV = svg('<path d="M4.5 6.5L8 10l3.5-3.5"/>', 'chev');
+  const GEAR = svg('<circle cx="8" cy="8" r="2.4"/><path d="M8 1.6v2M8 12.4v2M1.6 8h2M12.4 8h2M3.5 3.5l1.4 1.4M11.1 11.1l1.4 1.4M3.5 12.5l1.4-1.4M11.1 4.9l1.4-1.4"/>');
   const WORD = { ok: 'Fine', warn: 'Careful', bad: 'Problem', q: 'Not known' };
-  const line = function (r, big) {
-    return r ? '<div class="chk ' + r[0] + (big ? ' big' : '') + '"><svg viewBox="0 0 20 20" role="img" aria-label="' + WORD[r[0]] + '">' + ICONS[r[0]] + '</svg><div><b>' + esc(r[1]) + '</b>' + (r[2] ? '<span>' + esc(r[2]) + '</span>' : '') + '</div></div>' : '';
-  };
-  const btn = function (a, text, more) { return '<button class="btn' + (more && more.main ? ' main' : '') + '" data-a="' + a + '"' + (more && more.id !== undefined ? ' data-id="' + esc(more.id) + '"' : '') + (more && more.on !== undefined ? ' aria-pressed="' + !!more.on + '"' : '') + (more && more.off ? ' disabled' : '') + '>' + esc(text) + '</button>'; };
+  const dot = function (c) { return '<i class="dot ' + (c || '') + '"' + (WORD[c] ? ' role="img" aria-label="' + WORD[c] + '"' : '') + '></i>'; };
+  const line = function (r) { return r ? '<div class="chk ' + r[0] + '">' + dot(r[0]) + '<p><b>' + esc(r[1]) + (r[2] ? '.' : '') + '</b>' + (r[2] ? ' <span>' + esc(r[2]) + '</span>' : '') + '</p></div>' : ''; };
+  const btn = function (a, text, more) { return '<button class="btn' + (more && more.main ? ' main' : '') + '" data-a="' + a + '"' + (more && more.id !== undefined ? ' data-id="' + esc(more.id) + '"' : '') + (more && more.on !== undefined ? ' aria-pressed="' + !!more.on + '"' : '') + '>' + esc(text) + '</button>'; };
   const opts = function (list, now) { return list.map(function (o) { const v = Array.isArray(o) ? o : [o, o]; return '<option value="' + esc(v[0]) + '"' + (String(v[0]) === String(now) ? ' selected' : '') + '>' + esc(v[1]) + '</option>'; }).join(''); };
+  const secs = {}; // the extra parts you unfolded
+  const extra = function (k, title, body) { const on = !!secs[k]; return '<button class="sh" data-a="sec" data-id="' + k + '" aria-expanded="' + on + '"><span>' + title + '</span>' + CHEV + '</button>' + (on ? '<div class="sb">' + body() + '</div>' : ''); };
 
-  // -> [colour, one word, sentence]
+  // -> [colour, sentence]
   function where(p, sit) {
-    if (!p) return ['', 'Waiting', 'Not checked yet'];
-    if (p.k === 'bad') return ['', 'Error', 'Torn has no player with this ID'];
+    if (!p) return ['', 'Not checked yet'];
+    if (p.k === 'bad') return ['', 'Torn has no player with this ID'];
     const now = Date.now(), mine = threat(p, sit.to);
     let r;
-    if (p.k === 'here') r = [mine ? awake(p) ? 'bad' : 'warn' : '', mine ? 'Here' : 'Abroad', 'In ' + (the(p.c) || 'another country')];
+    if (p.k === 'here') r = [mine ? awake(p) ? 'bad' : 'warn' : '', 'In ' + (the(p.c) || 'another country')];
     else if (p.k === 'out') {
       const w = win(p);
-      r = [mine ? 'warn' : '', mine ? 'Coming' : 'Flying', 'Flying to ' + (the(p.c) || 'another country')];
-      if (w) r[2] += w.from > now ? ', lands about ' + tct(w.from) + ' to ' + tct(w.to) : w.to > now ? ', could land any time up to ' + tct(w.to) : ', due to land';
-    } else if (p.k === 'hosp') r = [mine ? 'warn' : '', 'Hospital', (p.c ? 'In hospital in ' + the(p.c) : 'In hospital in Torn') + (p.u > now ? ' until ' + tct(p.u) : '')];
-    else if (p.k === 'back') r = ['', 'Leaving', 'Flying back to Torn' + (p.c ? ' from ' + the(p.c) : '')];
-    else if (p.k === 'home') r = ['', 'Torn', 'In Torn City'];
-    else r = ['', 'Away', 'In jail or inactive'];
-    if (p.a) r[2] += ', ' + (p.a === 'Offline' ? 'active ' + ago(p.aa) : p.a.toLowerCase() + ' now');
+      r = [mine ? 'warn' : '', 'Flying to ' + (the(p.c) || 'another country')];
+      if (w) r[1] += w.from > now ? ', lands about ' + tct(w.from) + ' to ' + tct(w.to) : w.to > now ? ', could land any time up to ' + tct(w.to) : ', due to land';
+    } else if (p.k === 'hosp') r = [mine ? 'warn' : '', (p.c ? 'In hospital in ' + the(p.c) : 'In hospital in Torn') + (p.u > now ? ' until ' + tct(p.u) : '')];
+    else if (p.k === 'back') r = ['', 'Flying back to Torn' + (p.c ? ' from ' + the(p.c) : '')];
+    else r = ['', p.k === 'home' ? 'In Torn City' : 'In jail or inactive'];
+    if (p.a) r[1] += ', ' + (p.a === 'Offline' ? 'active ' + ago(p.aa) : p.a.toLowerCase() + ' now');
     return r;
   }
+  // The same in two or three words, for a one-line row.
+  function brief(p, sit) {
+    if (!p) return 'not checked';
+    const now = Date.now(), mine = threat(p, sit.to), w = p.k === 'out' && mine ? win(p) : null;
+    if (p.k === 'bad') return 'unknown ID';
+    if (p.k === 'here') return mine ? !p.a ? 'here' : p.a === 'Offline' ? ago(p.aa) : p.a.toLowerCase() : 'in ' + (the(p.c) || 'another country');
+    if (p.k === 'out') return !mine ? 'to ' + (the(p.c) || 'another country') : w && w.from > now ? 'lands ' + tct(w.from) : 'landing';
+    if (p.k === 'hosp') return 'hospital' + (p.u > now ? ' to ' + tct(p.u) : '');
+    return p.k === 'back' ? 'flying home' : p.k === 'home' ? 'in Torn' : 'away';
+  }
   const groups = function (id, x) { return tagsOf(id, x.c, x.st).map(function (t) { return t.indexOf('Mugged you') === 0 ? 'Mugged you' : t; }).concat(judge(x.st[id], x.c).big ? 'Active' : [], beats(id, x.c, x.f) ? 'Can beat' : []); };
-  const oddsTag = function (o) { return o ? '<span class="tag ' + { ok: 'can', warn: 'risk', bad: 'hard', q: 'dim' }[o[0]] + '">' + o[1] + (o[2] ? ' FF ' + o[2].toFixed(2) : '') + '</span>' : ''; };
+  const ffTag = function (o) { return o ? '<em class="ff ' + { ok: 'can', warn: 'risk', bad: 'hard', q: '' }[o[0]] + '" title="' + o[1] + '">FF ' + (o[2] ? o[2].toFixed(2) : '?') + '</em>' : ''; };
   const aged = function (o) { return Date.now() - o[4] > 30 * DAY ? ', estimated ' + ago(o[4]) : ''; };
+  const fight = function (o) { return !o ? '' : !o[2] ? 'FFScouter has no estimate for them.' : '<b>' + { ok: 'You can beat them', warn: 'Risky for you', bad: 'Too strong for you' }[o[0]] + '</b>: fair fight ' + o[2].toFixed(2) + ', about ' + esc(o[3]) + ' stats' + aged(o) + '.'; };
   // Opens Torn's attack page. You still press every button there.
   const hit = function (id) { return '<a class="btn main" target="_blank" rel="noopener" href="https://www.torn.com/page.php?sid=attack&amp;user2ID=' + encodeURIComponent(id) + '">Attack</a>'; };
-  function tagHtml(id, x, hide) {
-    return oddsTag(odds(id, x.c, x.f)) + tagsOf(id, x.c, x.st).filter(function (t) { return !hide || hide.indexOf(t) < 0; }).map(function (t) { return '<span class="tag' + (/^Mugged you|^Overseas/.test(t) ? ' hot' : t === 'Quiet' || t === 'Mug protection' ? ' dim' : '') + '">' + esc(t) + '</span>'; }).join('');
-  }
-  let openId = '', filter = 'All', sort = 'near', find = '', shown = 40, aims = 10, tab = 'trip', dash = null, pressed = 0;
-  function person(id, x, full) {
-    const it = x.c.list[id] || {}, p = x.s.ppl[id], e = x.st[id], w = where(p, x.sit), on = full && openId === id;
-    const o = sort === 'ff' && full ? odds(id, x.c, x.f) : null;
-    const fig = o ? [o[2] ? o[2].toFixed(2) : '?', 'fair fight'] : !e || e.m30 == null ? '' : sort === 'en' && full ? [num(e.en), 'enemies'] : sort === 'a30' && full ? [num(e.a30), 'fights won'] : sort === 'trip' && full ? [num((e.t && e.t[x.sit.to]) || 0), 'trips'] : [money(e.m30), 'in 30 days'];
-    return '<div class="p"><button class="prow" data-a="row" data-id="' + id + '" aria-expanded="' + !!on + '"><span class="st ' + w[0] + '">' + w[1] + '</span><span class="who"><b>' + esc(it.n || 'Player ' + id) + '</b>' + tagHtml(id, x) +
-      '<small>' + esc(w[2]) + '</small></span><span class="fig">' + (fig ? '<b>' + fig[0] + '</b><small>' + fig[1] + '</small>' : '') + '</span></button>' + (on ? detail(id, x) : '') + '</div>';
-  }
-  // Someone you can beat, with a button to go and do it.
-  function target(id, x, go) {
-    const e = x.st[id] || {}, o = odds(id, x.c, x.f), w = where(x.s.ppl[id], x.sit);
-    const text = [go === undefined ? w[2] : !x.s.ppl[id].a ? '' : 'Active ' + (x.s.ppl[id].a === 'Offline' ? ago(x.s.ppl[id].aa) : 'now'), 'About ' + o[3] + ' stats' + aged(o), e.m30 ? 'Mugged ' + money(e.m30) + ' in 30 days' : '', e.cs ? 'Works at a 7-star clothing store, so a mug takes 75% less' : ''].filter(Boolean).join('. ') + '.';
-    return '<div class="p' + (go ? ' go' : '') + '"><button class="prow one" data-a="row" data-id="' + id + '"><span class="who"><b>' + esc((x.c.list[id] || {}).n || 'Player ' + id) + '</b>' + tagHtml(id, x, ['Overseas', 'Many enemies', 'Quiet', 'Mug protection']) + '<small>' + esc(text) + '</small></span></button>' + (go ? hit(id) : '') + '</div>';
+  let openId = '', filter = 'All', sort = 'near', find = '', shown = 40, aims = 10, nears = 8, tab = 'trip', kind = 'trip', dash = null, pressed = 0;
+
+  // One line per player. A tap shows the rest under it.
+  function person(id, x, how) {
+    const it = x.c.list[id] || {}, p = x.s.ppl[id], e = x.st[id], w = where(p, x.sit), on = openId === id && !!x.c.list[id], by = how === 'list' ? sort : '';
+    const fig = !e || e.m30 == null ? '' : by === 'en' ? num(e.en) + ' en' : by === 'a30' ? num(e.a30) + ' won' : by === 'trip' ? some((e.t && e.t[x.sit.to]) || 0, 'trip') : money(e.m30);
+    return '<div class="p' + (how === 'hit' ? ' go' : '') + '"><button class="r" data-a="row" data-id="' + id + '" aria-expanded="' + on + '">' + dot(w[0]) + '<span class="nm"><b>' + esc(it.n || (e && e.n) || 'Player ' + id) + '</b>' + ffTag(odds(id, x.c, x.f)) + (it.me ? '<em class="you" title="Mugged you ' + it.me[0] + 'x">' + (how === 'hit' ? it.me[0] + 'x' : 'mugged you') + '</em>' : '') + '</span><span class="s">' + esc(brief(p, x.sit)) + '</span><span class="n">' + fig + '</span></button>' + (how === 'hit' ? hit(id) : '') + (on ? detail(id, x) : '') + '</div>';
   }
   function tagger(id, x) {
     const it = x.c.list[id];
-    return '<div class="acts" role="group" aria-label="Your tags">' + x.c.tags.map(function (t) { return btn('tag', t, { id: id + ':' + t, on: it.t.indexOf(t) >= 0 }); }).join('') + '<input data-c="newtag" data-id="' + id + '" placeholder="New tag" aria-label="New tag" maxlength="24" autocomplete="off" style="width:110px;flex:1 1 90px;max-width:180px"></div>';
+    return '<div class="acts" role="group" aria-label="Your tags">' + x.c.tags.map(function (t) { return btn('tag', t, { id: id + ':' + t, on: it.t.indexOf(t) >= 0 }); }).join('') + '<input data-c="newtag" data-id="' + id + '" placeholder="New tag" aria-label="New tag" maxlength="24" autocomplete="off" style="flex:1 1 70px;width:80px;max-width:150px;height:24px"></div>';
+  }
+  function history(e, it) {
+    return e && e.m30 != null ? 'Mugged <b>' + money(e.m30) + '</b> in 30 days, ' + money(e.mt) + ' in total. ' + some(e.en, 'enemy', 'enemies') + '. Won ' + some(e.a30, 'fight') + ' abroad in 30 days.' + (it && it.me ? ' Mugged you ' + it.me[0] + 'x, last on ' + day(it.me[1]) + '.' : '') + (e.cs ? ' Works at a 7-star clothing store, so a mug takes 75% less.' : '') : 'Their numbers are still being checked.';
   }
   function detail(id, x) {
-    const it = x.c.list[id], e = x.st[id], p = x.s.ppl[id], o = odds(id, x.c, x.f), cells = [];
-    if (o && o[2]) cells.push([o[2].toFixed(2), 'fair fight, ' + o[1].toLowerCase()], ['~' + o[3], 'battle stats' + aged(o)]);
-    if (e && e.m30 != null) {
-      cells.push([money(e.m30), 'mugged in 30 days'], [money(e.mt), 'mugged in total'], [num(e.en), 'enemies'], [num(e.a30), 'fights won abroad in 30 days'], [num(e.aa), 'fights won abroad in total']);
-      if (it.me) cells.push([it.me[0] + 'x', 'mugged you, last on ' + day(it.me[1])]);
-    }
+    const it = x.c.list[id], e = x.st[id], p = x.s.ppl[id], o = odds(id, x.c, x.f), say = function (t) { return t ? '<p>' + t + '</p>' : ''; };
     const trips = e && e.t ? Object.keys(e.t).sort(function (a, b) { return e.t[b] - e.t[a]; }).map(function (k) { return k + ' ' + e.t[k]; }).join(', ') : '';
     const seen = ((p && p.seen) || []).slice(0, 5).map(function (v) { return the(v[0]) + ' on ' + day(v[1]) + ', ' + tct(v[1]) + (v[2] - v[1] > MIN ? ' to ' + tct(v[2]) : ''); }).join('; ');
-    return '<div class="more">' + (cells.length ? '<div class="nums">' + cells.map(function (v) { return '<div><b>' + esc(v[0]) + '</b>' + esc(v[1]) + '</div>'; }).join('') + '</div>' : '<p class="note">Their numbers are still being checked.</p>') +
-      (trips ? '<p class="note">Trips in the last 30 days: ' + esc(trips) + '.</p>' : '') + (seen ? '<p class="note">You saw them in ' + esc(seen) + '.</p>' : '') +
-      '<p class="note">On your list since ' + day(it.d || Date.now()) + (FROM[it.s] ? ': ' + FROM[it.s] : '') + '.' + (p ? ' Checked ' + ago(p.at) + '.' : '') + '</p>' +
-      tagger(id, x) + '<label>Your note<input data-c="note" data-id="' + id + '" value="' + esc(it.note || '') + '" maxlength="200" autocomplete="off"></label>' +
-      '<div class="acts">' + (canHit(x.sit) && beside(p, spot(x.sit)) ? hit(id) : '') + '<a class="btn" href="/profiles.php?XID=' + encodeURIComponent(id) + '">Open profile</a>' + btn('del', 'Remove', { id: id }) + '</div></div>';
+    return '<div class="more">' + say(esc(where(p, x.sit)[1]) + '.') + say(fight(o)) + say(history(e, it)) + say(trips ? 'Trips in 30 days: ' + esc(trips) + '.' : '') + say(seen ? 'You saw them in ' + esc(seen) + '.' : '') +
+      say('On your list since ' + day(it.d || Date.now()) + (FROM[it.s] ? ': ' + FROM[it.s] : '') + '.' + (p ? ' Checked ' + ago(p.at) + '.' : '')) +
+      tagger(id, x) + '<input data-c="note" data-id="' + id + '" value="' + esc(it.note || '') + '" placeholder="Your note" aria-label="Your note" maxlength="200" autocomplete="off">' +
+      '<div class="acts">' + (canHit(x.sit) && beside(p, spot(x.sit)) ? hit(id) : '') + '<a class="btn" href="/profiles.php?XID=' + encodeURIComponent(id) + '">Profile</a>' + btn('del', 'Remove', { id: id }) + '</div></div>';
   }
 
   // Everything a view needs, worked out once per redraw.
   function look() {
     const c = getCfg(), s = getState(), st = getStats(), sit = situation(c, s), d = danger(c, s, sit), t = plan(c, s, sit), bag = bagCheck(c, s, sit);
-    return { c: c, s: s, st: st, f: c.ff ? getScores() : null, sit: sit, d: d, t: t, bag: bag, v: verdict(c, s, sit, d), near: d.here.concat(d.out, d.hosp) };
+    const x = { c: c, s: s, st: st, f: c.ff ? getScores() : null, sit: sit, d: d, t: t, bag: bag, v: verdict(c, s, sit, d), near: d.here.concat(d.out, d.hosp) };
+    x.page = kind === 'list' ? pageState(x) : null;
+    return x;
+  }
+  // The players on this page: known muggers, and strangers nobody looked up yet.
+  function pageState(x) {
+    const ids = pageIds(), wait = {}, auto = autoScan(x.sit), full = Object.keys(asked).length >= ROUND;
+    const early = onPeople() && !x.s.me && x.c.on && !!myKey(); // your own status comes first
+    getQueue().items.forEach(function (i) { wait[i[0]] = 1; });
+    const todo = ids.filter(function (id) { return !knows(x.st[id]); }), rank = function (id) { return { bad: 0, warn: 1 }[where(x.s.ppl[id], x.sit)[0]] === undefined ? 2 : { bad: 0, warn: 1 }[where(x.s.ppl[id], x.sit)[0]]; };
+    const hits = ids.filter(function (id) { return x.c.list[id] || (knows(x.st[id]) && judge(x.st[id], x.c).hit); });
+    mark(hits);
+    return {
+      hits: hits.sort(function (a, b) { return rank(a) - rank(b) || ((x.st[b] || {}).m30 || 0) - ((x.st[a] || {}).m30 || 0); }), todo: todo.length, left: early ? todo.length : todo.filter(function (id) { return wait[id]; }).length,
+      tap: early ? 0 : todo.filter(function (id) { return !wait[id] && (!auto || asked[id] || full); }).length,
+    };
   }
   let cur = null;
   const kept = {};
@@ -1100,64 +1121,116 @@ ol b{color:var(--ink);font-weight:600}
     return kept[name].html;
   }
 
+  /* ---------- the thin line ---------- */
+  const NICK = { 'United Kingdom': 'UK', 'South Africa': 'SA', 'Cayman Islands': 'Cayman', Switzerland: 'Swiss', Argentina: 'Arg' };
+  const brisk = function (t) { return t.replace(/(\$\d{2,})\.\d+m/, '$1m'); }; // $35.8m becomes $35m, which is close enough here
+  // -> { bits: [[colour, text], ...], go: [action, label], hot: true while you can be mugged right now }
+  function headline(x) {
+    const one = function (k, t, go) { return { bits: [[k, t]], go: go }; };
+    if (!myKey()) return one('warn', 'Add your API key to start');
+    if (!x.c.on) return one('warn', x.s.err || 'Checking is paused', ['toggle', 'Resume']);
+    if (kind === 'prof') {
+      const id = profId(), it = x.c.list[id], e = x.st[id], o = odds(id, x.c, x.f), j = judge(e, x.c);
+      if (looking === id) return one('q', 'Checking this player\u2026');
+      if (!e || e.m30 == null) return one('q', it ? 'Tracked, not checked yet' : 'Mugger? Not checked yet', ['look', 'Check']);
+      return { bits: [[j.hit ? 'bad' : e.m30 >= SMALL ? 'warn' : 'ok', (j.hit ? 'Mugger: ' : 'Mugged ') + money(e.m30) + ' in 30 days']].concat(o && o[2] ? [[o[0], 'FF ' + o[2].toFixed(2)]] : [], it ? [['', 'tracked']] : []), go: it ? null : ['track', 'Track'] };
+    }
+    const d = x.d, me = x.sit.me, abroad = x.sit.phase === 'abroad', g = x.page;
+    if (g && !(abroad && onPeople())) {
+      const b = g.hits.length ? [['warn', some(g.hits.length, 'mugger') + ' on this page']] : g.left || g.tap ? [] : [['ok', 'No muggers on this page']];
+      return { bits: b.concat(g.left ? [['q', 'checking ' + num(g.left)]] : g.tap && !b.length ? [['q', some(g.tap, 'player') + ' not checked']] : []), go: !g.left && g.tap ? ['scan', b.length ? 'Check ' + num(g.tap) : 'Check'] : null };
+    }
+    if (!d.n) return one('warn', 'Your mugger list is empty');
+    if (x.sit.phase === 'back' && !dash) return one('ok', 'Flying home');
+    const to = NICK[x.sit.to] || x.sit.to, n = d.here.length, hid = abroad && me.k === 'hosp', b = [];
+    const lead = abroad ? '' : to + ': ';
+    b.push([x.v[0], n ? abroad ? some(n, 'mugger') + ', ' + (d.up ? d.up + ' active' : 'offline') : lead + (d.up ? d.up + ' active' : n + ' offline') : d.out.length ? lead + d.out.length + ' flying in' : d.hosp.length ? lead + d.hosp.length + ' in hospital' :
+      x.v[0] === 'ok' ? (abroad ? 'Clear to ' : to + ' clear to ') + tct(d.clear) : d.wait ? 'Checking ' + num(d.n - d.wait) + ' of ' + num(d.n) : x.v[1]]);
+    if (hid) b.push(['ok', 'hospital to ' + tct(me.u)]);
+    else if (abroad) {
+      const prey = d.here.filter(function (id) { return beats(id, x.c, x.f) && beside(x.s.ppl[id], x.sit.to); }).length;
+      if (prey) b.push(['ok', 'can beat ' + prey]);
+    } else if (x.sit.phase === 'out') { if (me.arr) b.push(['', 'land ' + tct(me.arr)]); }
+    else if (x.sit.phase === 'home') {
+      const cash = cashCheck(x.c, x.s, x.sit, x.t), bag = x.bag.row;
+      if (cash[0] === 'bad') b.push(['bad', brisk(cash[1].replace(' behind', '').toLowerCase())]); else if (cash[0] === 'warn') b.push(['warn', brisk(cash[1])]);
+      if (bag && bag[0] === 'bad') b.push(['bad', 'no bags']); else if (bag && bag[0] === 'warn') b.push(['warn', '1 bag missing']);
+    }
+    if (g && g.left) b.push(['q', 'checking ' + num(g.left)]);
+    return { bits: b, go: g && !g.left && g.tap ? ['scan', 'Check ' + g.tap] : null, hot: abroad && !hid && d.up > 0 };
+  }
+
   const resume = function (c) { return !c.on && myKey() ? '<div class="acts">' + btn('toggle', 'Resume checking') + '</div>' : ''; };
   /* ---------- the parts that update by themselves ---------- */
   const PART = {
-    panel: function () {
-      const x = cur, me = x.sit.me;
-      if (x.sit.phase === 'abroad') { // one thin line, so it never pushes the shop around
-        const hid = me.k === 'hosp', d = x.d, who = x.v[0] === 'q' || !d.n || !x.c.on ? x.v[1] : d.here.length ? some(d.here.length, 'mugger') + ' here, ' + (!d.up ? 'offline' : d.up < d.here.length ? d.up + ' active' : d.up > 1 ? 'all active' : 'active') : d.out.length ? some(d.out.length, 'mugger') + ' flying in' : d.hosp.length ? some(d.hosp.length, 'mugger') + ' in hospital here' : 'List clear until ' + tct(d.clear);
-        const text = hid ? 'Hospital until ' + tct(me.u) + '. ' + who : who + (me.wal > RICH && innerWidth > 480 ? '. You carry ' + (me.wal >= 1e7 && me.wal < 1e9 ? '$' + Math.round(me.wal / 1e6) + 'm' : money(me.wal)) : '');
-        const prey = hid ? 0 : d.here.filter(function (id) { return beats(id, x.c, x.f) && beside(x.s.ppl[id], x.sit.to); }).length;
-        return '<button class="mini ' + x.v[0] + '" data-a="open"' + (prey ? ' data-id="mug"' : '') + '><span>' + esc(text) + '</span><i>' + (prey ? 'Can beat ' + prey : 'Details') + '</i></button>';
-      }
-      const pick = x.sit.phase === 'home' ? '<label>Mugger Watch for a trip to<select data-c="country">' + opts(LANDS, x.c.country) + '</select></label>' : '<b>Mugger Watch</b>';
-      const twice = PAGE.__muggerWatch === true ? '<p class="note">Version 1.0 is still installed. Delete it, so the two don\u2019t share your API calls.</p>' : '';
-      return '<div class="card">' + twice + '<div class="top">' + pick + btn('open', 'Dashboard', { main: 1 }) + '</div>' + line(x.v, 1) + resume(x.c) +
-        (x.sit.phase === 'back' ? '' : line(cashCheck(x.c, x.s, x.sit, x.t)) + line(x.bag.row)) + phoneNote(x) +
-        (x.sit.phase !== 'back' && x.near.length ? '<div class="people">' + x.near.slice(0, 5).map(function (id) { return person(id, x); }).join('') + '</div>' : '') + (x.sit.phase !== 'back' && x.near.length > 5 ? btn('open', 'See all ' + x.near.length) : '') + '</div>';
+    bar: function () {
+      const v = headline(cur), on = !!dash, text = v.bits.map(function (b) { return b[1]; }).join(', ');
+      return '<div class="bar' + (v.hot ? ' hot' : '') + '"><button class="fold" data-a="' + (on ? 'close' : 'open') + '" aria-expanded="' + on + '" aria-label="Mugger Watch: ' + esc(text) + '">' + svg(EYE, v.bits[0][0]) +
+        v.bits.map(function (b, i) { return '<span class="bit' + (i ? '' : ' main') + '">' + (i ? dot(b[0]) : '') + '<span>' + esc(b[1]) + '</span></span>'; }).join('') + '</button>' + (v.go ? btn(v.go[0], v.go[1], { main: 1 }) : '') + '<button class="tog" data-a="' + (on ? 'close' : 'open') + '" aria-expanded="' + on + '" aria-label="' + (on ? 'Minimize' : 'Open') + '">' + CHEV + '</button></div>';
     },
     state: function () {
       const x = cur, q = getQueue();
-      if (x.s.err) return '<span style="color:var(--bad)">' + esc(x.s.err) + '</span>';
-      return esc(some(x.d.n, 'mugger') + ' on your list' + (q.items.length ? ', ' + num(q.items.length) + ' left to look up' : ''));
+      return (x.s.err ? '<span style="color:var(--bad)">' + esc(x.s.err) + '</span> ' : '') + esc(some(x.d.n, 'mugger') + ' on your list' + (q.items.length ? ', ' + num(q.items.length) + ' left to look up' : '')) + '. Version ' + V;
     },
     msg: function () { return msg ? '<p class="msg">' + esc(msg) + '</p>' : ''; },
-    form: function () {
-      const x = cur, t = x.t, home = x.sit.phase === 'home' || x.sit.phase === 'back';
-      const items = [[0, t.shop.length ? 'Choose an item' : 'Prices not loaded yet']].concat(t.shop.map(function (i) { return [i[0], i[1]]; }));
-      return '<h2>Your trip</h2><div class="form"><label>Country' + (home ? '<select data-c="country">' + opts(LANDS, x.c.country) + '</select>' : '<select disabled>' + opts([x.sit.to], x.sit.to) + '</select>') + '</label><label>What you buy<select data-c="item">' + opts(items, t.it ? t.it[0] : 0) + '</select></label>' +
-        '<label>How many<input type="number" inputmode="numeric" min="1" max="999" data-c="qty" value="' + t.qty + '"></label><label>Price each<input type="number" inputmode="numeric" min="0" data-c="price" value="' + (t.price || '') + '" placeholder="Type the price"></label></div>' +
-        '<p class="note">' + (t.own ? 'You typed this price. Clear it to use Torn\u2019s price.' : t.it ? 'The price comes from Torn\u2019s API and can move a little.' : '') + (x.sit.me.cap ? ' You can carry ' + x.sit.me.cap + ' items.' : '') + '</p>';
-    },
+    page: function () { return kind === 'prof' ? PART.prof() : PART.scan(); },
     checks: function () {
-      const x = cur, on = x.sit.phase === 'out' || x.sit.phase === 'abroad';
-      return line(x.v, 1) + resume(x.c) + line(cashCheck(x.c, x.s, x.sit, x.t)) + line(x.bag.row) + line(coolCheck(x.s, x.sit)) + phoneNote(x) + (x.s.mute && on ? '<div class="src"><span class="note">Mugger alerts are muted until you\u2019re back in Torn.</span>' + btn('unmute', 'Unmute') + '</div>' : '');
+      const x = cur, on = x.sit.phase === 'out' || x.sit.phase === 'abroad', home = x.sit.phase === 'home' || x.sit.phase === 'back', cool = coolCheck(x.s, x.sit);
+      return (PAGE.__muggerWatch === true ? '<p class="note">Version 1.0 is still installed. Delete it, so the two don\u2019t share your API calls.</p>' : '') +
+        (home ? '<label class="side">Trip to<select data-c="country">' + opts(LANDS, x.c.country) + '</select></label>' : '') + line(x.v) + resume(x.c) + (x.sit.phase === 'back' && !x.d.n ? '' : line(cashCheck(x.c, x.s, x.sit, x.t)) + line(x.bag.row)) + (cool && cool[0] !== 'ok' ? line(cool) : '') + phoneNote(x) +
+        (x.s.mute && on ? '<div class="row"><span class="note">Mugger alerts are muted until you\u2019re back in Torn.</span>' + btn('unmute', 'Unmute') + '</div>' : '');
     },
     near: function () {
-      const x = cur;
-      return x.near.length ? '<h2>In ' + esc(the(x.sit.to)) + ' or on the way</h2><div class="people">' + x.near.map(function (id) { return person(id, x); }).join('') + '</div>' : '';
+      const x = cur, n = x.near.length, lim = n > nears + 2 ? nears : n;
+      return n ? '<h2>In ' + esc(the(x.sit.to)) + ' or on the way</h2><div class="people">' + x.near.slice(0, lim).map(function (id) { return person(id, x); }).join('') + '</div>' + (n > lim ? '<div class="acts">' + btn('nears', 'Show all ' + n) + '</div>' : '') : '';
+    },
+    form: function () {
+      const x = cur, t = x.t;
+      return extra('form', 'What you buy' + (t.it ? ': ' + esc(num(t.qty) + ' x ' + t.it[1]) : ''), function () {
+        const items = [[0, t.shop.length ? 'Choose an item' : 'Prices not loaded yet']].concat(t.shop.map(function (i) { return [i[0], i[1]]; }));
+        return '<label>Item<select data-c="item">' + opts(items, t.it ? t.it[0] : 0) + '</select></label><div class="form"><label>How many<input type="number" inputmode="numeric" min="1" max="999" data-c="qty" value="' + t.qty + '"></label><label>Price each<input type="number" inputmode="numeric" min="0" data-c="price" value="' + (t.price || '') + '" placeholder="Type it"></label></div>' +
+          '<p class="note">' + (t.own ? 'You typed this price. Clear it to use Torn\u2019s price.' : t.it ? 'The price comes from Torn\u2019s API and can move a little.' : '') + (x.sit.me.cap ? ' You can carry ' + x.sit.me.cap + ' items.' : '') + '</p>';
+      });
     },
     steps: function () {
-      const x = cur, b = x.bag, w = esc(x.t.it ? x.t.what : 'your item');
-      const li = function (t, more) { return '<li><span><b>' + t + '</b> ' + more + '</span></li>'; }, there = x.sit.phase === 'abroad', to = esc(the(x.sit.to));
-      const leave = b.out ? li('Just before the restock, use your ' + esc(nice(b.out)) + '.', 'It gets you out, so you can buy and fly home. You can\u2019t do either while you\u2019re in hospital.') : '';
-      if (there && x.sit.me.k === 'hosp') return '<h2>While you\u2019re in hospital in ' + to + '</h2><ol>' + leave + li('Out before you\u2019re ready?', b.hide ? 'Use your ' + esc(nice(b.hide)) + ' to go back in, or fly home.' : 'You have no wrong bag left, so fly home at once.') + '</ol>';
-      return '<h2>' + (there ? 'While you\u2019re in ' : 'When you land in ') + to + '</h2><ol>' + (there ? '' : li('Have Torn open when you land.', 'Nobody can attack you for the first 15 seconds.')) +
-        li('If ' + w + ' is in stock, buy and fly home.', 'Don\u2019t wait around with cash.') +
-        (b.hide ? li('Sold out? Use your ' + esc(nice(b.hide)) + ' at once.', 'You go to hospital for 60 to 90 minutes, and nobody can attack you there.') : li('Sold out? You have no bag to self-hosp with.', 'Fly home, or wait at your own risk.')) +
-        (leave || (x.sit.phase === 'home' ? li('Pack a bag to get out as well.', 'You need it just before the restock. You can\u2019t buy or fly while you\u2019re in hospital.') : '')) +
-        (there ? li('Worried about strangers?', x.c.auto ? 'Open the people list there. Mugger Watch looks them up by itself.' : 'Open the people list there and tap Check.') : '') + '</ol>';
+      const x = cur, b = x.bag, w = esc(x.t.it ? x.t.what : 'your item'), there = x.sit.phase === 'abroad', to = esc(the(x.sit.to)), hid = there && x.sit.me.k === 'hosp';
+      const li = function (t, more) { return '<li><span><b>' + t + '</b> ' + more + '</span></li>'; };
+      return extra('steps', hid ? 'What to do in hospital' : there ? 'What to do in ' + to : 'What to do when you land', function () {
+        const leave = b.out ? li('Just before the restock, use your ' + esc(nice(b.out)) + '.', 'It gets you out, so you can buy and fly home. You can\u2019t do either while you\u2019re in hospital.') : '';
+        if (hid) return '<ol>' + leave + li('Out before you\u2019re ready?', b.hide ? 'Use your ' + esc(nice(b.hide)) + ' to go back in, or fly home.' : 'You have no wrong bag left, so fly home at once.') + '</ol>';
+        return '<ol>' + (there ? '' : li('Have Torn open when you land.', 'Nobody can attack you for the first 15 seconds.')) + li('If ' + w + ' is in stock, buy and fly home.', 'Don\u2019t wait around with cash.') +
+          (b.hide ? li('Sold out? Use your ' + esc(nice(b.hide)) + ' at once.', 'You go to hospital for 60 to 90 minutes, and nobody can attack you there.') : li('Sold out? You have no bag to self-hosp with.', 'Fly home, or wait at your own risk.')) +
+          (leave || (x.sit.phase === 'home' ? li('Pack a bag to get out as well.', 'You need it just before the restock. You can\u2019t buy or fly while you\u2019re in hospital.') : '')) + '</ol>';
+      });
+    },
+    lands: function () {
+      const x = cur;
+      return extra('lands', 'Where your muggers go', function () {
+        return slow('lands', x.sit.to, 4000, function () {
+          const m = {};
+          LANDS.forEach(function (l) { m[l] = { here: 0, out: 0, hosp: 0, t: 0 }; });
+          Object.keys(x.c.list).forEach(function (id) {
+            const p = x.s.ppl[id], e = x.st[id];
+            if (p && p.c && m[p.c] && m[p.c][p.k] !== undefined) m[p.c][p.k]++;
+            if (e && e.t) Object.keys(e.t).forEach(function (l) { m[l].t += e.t[l]; });
+          });
+          const none = { Canada: 1, Mexico: 1, Hawaii: 1 }, order = LANDS.slice().sort(function (a, b) { return m[b].t - m[a].t || m[b].here - m[a].here; });
+          return '<table><thead><tr><th>Country</th><th>There now</th><th>Flying in</th><th>Trips, 30 days</th></tr></thead><tbody>' + order.map(function (l) {
+            const v = m[l], here = v.here + v.hosp;
+            return '<tr' + (l === x.sit.to ? ' class="on"' : '') + '><td><button class="lk" data-a="land" data-id="' + l + '">' + l + '</button></td><td' + (here ? ' class="bad"' : '') + '>' + here + '</td><td' + (v.out ? ' class="warn"' : '') + '>' + v.out + '</td><td>' + (none[l] ? '-' : num(v.t)) + '</td></tr>';
+          }).join('') + '</tbody></table><p class="note">Counts only the players on your list. Tap a country to plan a trip there.</p>';
+        });
+      });
     },
     ffset: function () {
-      const x = cur, c = x.c, f = x.f, bad = f && f.err ? '<p class="msg">' + esc(f.err) + '</p>' : '';
+      const x = cur, c = x.c, f = x.f, bad = f && f.err ? '<p class="msg bad" style="margin:0">' + esc(f.err) + '</p>' : '';
       if (c.ff && !f.stop) {
         if (tab === 'mug') return bad ? bad + '<div class="acts">' + btn('ffagain', 'Try again') + '</div>' : '';
-        return '<h2>FFScouter</h2><p class="note">Connected with ' + (c.ffKey ? 'its own key' : 'your Torn key') + '. The Targets tab shows who you can beat.</p>' + bad + '<div class="acts">' + (bad ? btn('ffagain', 'Try again') : '') + btn('ffoff', 'Disconnect') + '</div>';
+        return '<div class="row"><b>FFScouter connected</b>' + (bad ? btn('ffagain', 'Try again') : '') + btn('ffoff', 'Disconnect') + '</div>' + bad;
       }
-      return '<h2>' + (tab === 'mug' ? 'See who you can beat' : 'FFScouter') + '</h2><p class="note">FFScouter compares your battle stats with theirs. Connect it, and every mugger on your list shows whether you can beat them.</p>' + bad +
-        '<label>FFScouter key<span class="pair"><input type="password" data-i="ffkey" autocomplete="off" placeholder="16 letters and numbers">' + btn('ffgo', 'Connect', { main: 1 }) + '</span></label>' + (myKey() ? '<div class="acts">' + btn('ffsame', 'Use my Torn key') + '</div>' : '') +
-        '<p class="note">Only a key you signed up with on ffscouter.com works. The one in your FF Scouter script is fine.</p><p class="note">ffscouter.com gets that key and the player IDs on your list. By connecting, you accept its current <a href="https://ffscouter.com/#data-policy" target="_blank" rel="noopener">data policy</a>.</p>';
+      return '<h2>' + (tab === 'mug' ? 'See who you can beat' : 'FFScouter') + '</h2><p class="note">FFScouter compares your battle stats with theirs, so every mugger shows whether you can beat them.</p>' + bad +
+        '<span class="pair"><input type="password" data-i="ffkey" autocomplete="off" aria-label="FFScouter key" placeholder="Your FFScouter key">' + btn('ffgo', 'Connect', { main: 1 }) + '</span>' + (myKey() ? '<div class="acts">' + btn('ffsame', 'Use my Torn key') + '</div>' : '') +
+        '<p class="note">Only a key you signed up with on ffscouter.com works. The one in your FF Scouter script is fine. ffscouter.com gets that key and the player IDs on your list. By connecting, you accept its current <a href="https://ffscouter.com/#data-policy" target="_blank" rel="noopener">data policy</a>.</p>';
     },
     // What stands between you and a fight right now.
     ready: function () {
@@ -1178,17 +1251,17 @@ ol b{color:var(--ink);font-weight:600}
       const x = cur, c = x.c, f = x.f;
       if (!f || f.stop) return '';
       const go = canHit(x.sit), land = spot(x.sit), town = land ? the(land) : 'Torn';
-      return slow('prey', [c.ffMax, aims, land, go].join('|'), 4000, function () {
+      return slow('prey', [c.ffMax, aims, land, go, openId].join('|'), 4000, function () {
         const now = Date.now(), list = Object.keys(c.list), p = function (id) { return x.s.ppl[id]; }, young = function (id, m) { return !!p(id) && now - p(id).at < m * MIN; };
         const worth = function (id) { const e = x.st[id] || {}; return (e.m30 || 0) * (e.cs ? 0.25 : 1); };
         const all = list.filter(function (id) { return beats(id, c, f); }).sort(function (a, b) { return worth(b) - worth(a); });
         const ids = all.filter(function (id) { return beside(p(id), land) && young(id, 15); }), soon = all.filter(function (id) { return coming(p(id), land) && young(id, 30); }).slice(0, 8);
         const wait = c.on ? all.filter(function (id) { return !p(id) || (p(id).k !== 'bad' && !young(id, 15)); }).length : 0, blank = list.filter(function (id) { return !f.p[id]; }).length;
         const note = !list.length ? 'Your mugger list is empty. Open Find to fill it.' : !all.length ? (blank === list.length ? 'Waiting for scores from FFScouter.' : list.length > 2 && !list.some(function (id) { return f.p[id] && f.p[id][0]; }) ? 'FFScouter has no scores for you yet. After a new sign-up that can take 5 minutes.' : 'Nobody on your list has a score of ' + c.ffMax + ' or lower.') :
-          ids.length ? 'Muggers you can beat. The ones who mug the most come first.' : 'You can beat ' + some(all.length, 'mugger') + ' on your list, but nobody is there to attack right now.';
+          ids.length ? 'The ones who mug the most come first.' + (go && ids.slice(0, aims).some(function (id) { return c.list[id].me; }) ? ' The red number is how often they mugged you.' : '') : 'You can beat ' + some(all.length, 'mugger') + ' on your list, but nobody is there to attack right now.';
         return '<h2>' + (ids.length ? some(ids.length, 'target') + ' in ' + town + ' now' : 'No targets in ' + town + ' now') + '</h2><p class="note">' + note + (wait ? ' Still checking where ' + num(wait) + (wait === 1 ? ' is.' : ' are.') : '') + '</p>' +
-          (ids.length ? '<div class="people">' + ids.slice(0, aims).map(function (id) { return target(id, x, !!go); }).join('') + '</div>' + (ids.length > aims ? btn('aims', 'Show ' + Math.min(10, ids.length - aims) + ' more of ' + num(ids.length)) : '') : '') +
-          (soon.length ? '<h2>Coming up in ' + town + '</h2><div class="people">' + soon.map(function (id) { return target(id, x); }).join('') + '</div>' : '');
+          (ids.length ? '<div class="people">' + ids.slice(0, aims).map(function (id) { return person(id, x, go ? 'hit' : ''); }).join('') + '</div>' + (ids.length > aims ? '<div class="acts">' + btn('aims', 'Show ' + Math.min(10, ids.length - aims) + ' more of ' + num(ids.length)) + '</div>' : '') : '') +
+          (soon.length ? '<h2>Coming up in ' + town + '</h2><div class="people">' + soon.map(function (id) { return person(id, x); }).join('') + '</div>' : '');
       });
     },
     score: function () {
@@ -1197,28 +1270,12 @@ ol b{color:var(--ink);font-weight:600}
       let at = 0;
       Object.keys(c.list).forEach(function (id) { const o = odds(id, c, f); if (o) { n[o[0]]++; at = Math.max(at, f.p[id][3]); } });
       const cell = function (v, t) { return '<div><b>' + num(v) + '</b>' + t + '</div>'; };
-      return '<h2>What you can beat</h2><div class="nums" style="grid-template-columns:repeat(4,minmax(0,1fr))">' + cell(n.ok, 'can beat') + cell(n.warn, 'risky') + cell(n.bad, 'too strong') + cell(n.q, 'no estimate') + '</div>' +
-        '<label class="rule"><span>Can beat, up to a fair fight score of</span><input type="number" inputmode="decimal" min="1" max="10" step="0.1" data-c="ffMax" value="' + c.ffMax + '"><span></span></label>' +
-        '<p class="note">A score of 3 means they have about half your battle stats. 3.7 means about the same. Lower the limit if you lose fights.</p>' +
-        '<p class="note">Scores come from <a href="https://ffscouter.com" target="_blank" rel="noopener">FFScouter</a>' + (at ? ', last checked at ' + tct(Math.min(at, Date.now())) + ' TCT' : '') + '. They are estimates from battle stats only, so weapons, armor, drugs and perks don\u2019t count. Torn doesn\u2019t show how much cash someone carries.</p>';
-    },
-    lands: function () {
-      const x = cur;
-      return slow('lands', x.sit.to, 4000, function () {
-        const m = {};
-        LANDS.forEach(function (l) { m[l] = { here: 0, out: 0, hosp: 0, t: 0 }; });
-        Object.keys(x.c.list).forEach(function (id) {
-          const p = x.s.ppl[id], e = x.st[id];
-          if (p && p.c && m[p.c] && m[p.c][p.k] !== undefined) m[p.c][p.k]++;
-          if (e && e.t) Object.keys(e.t).forEach(function (l) { m[l].t += e.t[l]; });
+      return '<div class="nums">' + cell(n.ok, 'can beat') + cell(n.warn, 'risky') + cell(n.bad, 'too strong') + cell(n.q, 'no estimate') + '</div>' +
+        '<label class="rule"><span>Can beat, up to fair fight</span><input type="number" inputmode="decimal" min="1" max="10" step="0.1" data-c="ffMax" value="' + c.ffMax + '"><span></span></label>' +
+        extra('score', 'What the score means', function () {
+          return '<p class="note">3 means they have about half your battle stats, 3.7 about the same. Lower the limit if you lose fights.</p>' +
+            '<p class="note">Scores come from <a href="https://ffscouter.com" target="_blank" rel="noopener">FFScouter</a>' + (at ? ', last checked at ' + tct(Math.min(at, Date.now())) + ' TCT' : '') + '. They are estimates from battle stats only, so weapons, armor, drugs and perks don\u2019t count. Torn doesn\u2019t show how much cash someone carries.</p>';
         });
-        const top = Math.max.apply(null, LANDS.map(function (l) { return m[l].t; }).concat(1)), none = { Canada: 1, Mexico: 1, Hawaii: 1 };
-        const order = LANDS.slice().sort(function (a, b) { return m[b].t - m[a].t || m[b].here - m[a].here; });
-        return '<h2>Where your muggers go</h2><table><thead><tr><th>Country</th><th>There<br>now</th><th>Flying<br>in</th><th style="width:34%">Trips in<br>30 days</th></tr></thead><tbody>' + order.map(function (l) {
-          const v = m[l], here = v.here + v.hosp;
-          return '<tr' + (l === x.sit.to ? ' class="on"' : '') + '><td><button class="btn" data-a="land" data-id="' + l + '">' + l + '</button></td><td' + (here ? ' class="bad"' : '') + '>' + here + '</td><td' + (v.out ? ' class="warn"' : '') + '>' + v.out + '</td><td>' + (none[l] ? '<span class="note">Not counted</span>' : num(v.t) + '<span class="meter">' + (v.t ? '<i style="width:' + (100 * v.t / top).toFixed(1) + '%"></i>' : '') + '</span>') + '</td></tr>';
-        }).join('') + '</tbody></table><p class="note">Counts only the ' + some(x.d.n, 'player') + ' on your list. Tap a country to plan a trip there.</p>';
-      });
     },
     chips: function () {
       const x = cur;
@@ -1234,18 +1291,18 @@ ol b{color:var(--ink);font-weight:600}
       const x = cur;
       return slow('list', [filter, sort, find, openId, shown, x.sit.to].join('|'), 5000, function () {
         const words = find.trim().toLowerCase(), val = {
-          near: function (id) { const p = x.s.ppl[id], k = threat(p, x.sit.to) ? { here: 0, out: 1, hosp: 2 }[p.k] : 3; return -(k * 1e14 + (k < 3 ? 0 : Math.min(soonest(p, x.sit.to) || 9e13, 9e13))); },
+          near: function (id) { const p = x.s.ppl[id], k = threat(p, x.sit.to) ? { here: awake(p) ? 0 : 1, out: 2, hosp: 3 }[p.k] : 4; return -(k * 1e14 + (k < 4 ? 0 : Math.min(soonest(p, x.sit.to) || 9e13, 9e13))); },
           m30: function (id) { return (x.st[id] || {}).m30 || 0; }, en: function (id) { return (x.st[id] || {}).en || 0; }, a30: function (id) { return (x.st[id] || {}).a30 || 0; },
           trip: function (id) { const e = x.st[id]; return (e && e.t && e.t[x.sit.to]) || 0; },
           ff: function (id) { const o = odds(id, x.c, x.f); return o && o[2] ? -o[2] : -99; },
-        }[sort];
+        }[sort], val2 = function (id) { return (x.st[id] || {}).m30 || 0; };
         let ids = Object.keys(x.c.list).filter(function (id) {
           if (words && id !== words && String(x.c.list[id].n).toLowerCase().indexOf(words) < 0 && String(x.c.list[id].note || '').toLowerCase().indexOf(words) < 0) return false;
           return filter === 'All' || groups(id, x).indexOf(filter) >= 0;
         });
         if (!ids.length) return '<p class="note">' + (x.d.n ? 'No one matches.' : 'Your list is empty. Open Find to fill it.') + '</p>';
-        ids = ids.map(function (id) { return [id, val(id)]; }).sort(function (a, b) { return b[1] - a[1] || (x.c.list[a[0]].n < x.c.list[b[0]].n ? -1 : 1); }).map(function (v) { return v[0]; });
-        return '<div class="people">' + ids.slice(0, shown).map(function (id) { return person(id, x, true); }).join('') + '</div>' + (ids.length > shown ? btn('more', 'Show ' + Math.min(40, ids.length - shown) + ' more of ' + num(ids.length)) : '');
+        ids = ids.map(function (id) { return [id, val(id)]; }).sort(function (a, b) { return b[1] - a[1] || val2(b[0]) - val2(a[0]) || (x.c.list[a[0]].n < x.c.list[b[0]].n ? -1 : 1); }).map(function (v) { return v[0]; });
+        return '<div class="people">' + ids.slice(0, shown).map(function (id) { return person(id, x, 'list'); }).join('') + '</div>' + (ids.length > shown ? '<div class="acts">' + btn('more', 'Show ' + Math.min(40, ids.length - shown) + ' more of ' + num(ids.length)) + '</div>' : '');
       });
     },
     progress: function () {
@@ -1254,99 +1311,92 @@ ol b{color:var(--ink);font-weight:600}
       if (q.bad >= 3) return '<h2>Stopped</h2><p class="note">Torn refused to share mug history (code ' + q.code + '). Screenshot this and send it to Claude.</p>';
       if (!left) return '<h2>Done</h2><p class="note">Looked up ' + some(q.total, 'player') + '. ' + (q.added || q.skipped ? num(q.added) + ' added, ' + num(q.skipped) + ' not mugging enough right now.' : 'All of them were already on your list.') + '</p>';
       const mins = Math.max(1, Math.round(left * 2.4 / c.perMin));
-      return '<div class="head"><h2>Looking up ' + num(q.done + 1) + ' of ' + num(q.total) + '</h2>' + btn('stop', 'Stop') + '</div><span class="meter" style="margin:0"><i style="width:' + (100 * q.done / q.total).toFixed(1) + '%"></i></span><p class="note">' + (c.on ? 'About ' + mins + ' min left. It keeps going on any Torn page.' : 'Checking is paused. Resume it in Settings.') + ' ' + num(q.added) + ' added so far.</p>';
+      return '<div class="row"><h2>Looking up ' + num(q.done + 1) + ' of ' + num(q.total) + '</h2>' + btn('stop', 'Stop') + '</div><span class="meter"><i style="width:' + (100 * q.done / q.total).toFixed(1) + '%"></i></span><p class="note">' + (c.on ? 'About ' + mins + ' min left. It keeps going on any Torn page.' : 'Checking is paused.') + ' ' + num(q.added) + ' added so far.</p>' + resume(c);
     },
     rules: function () {
       const c = cur.c, box = function (k, label, unit) { return '<label class="rule"><span>' + label + '</span><input type="number" inputmode="numeric" min="0" data-c="' + k + '" value="' + c[k] + '"><span>' + unit + '</span></label>'; };
-      return '<h2>Who counts as a mugger</h2>' + box('big', 'Mugged in 30 days', '$ million') + box('en', 'Enemies', 'or more') + box('ab', 'Fights won abroad in 30 days', 'or more') +
-        '<p class="note">A player is added when they reach the first number. They are also added when they mugged $10 million in 30 days and reach the second or third.</p>' +
-        '<p class="note">Enemies alone are not enough. In early 2026 about 870 players had 100 or more, and only 1 in 3 of them mugged $70m or more in 3 months. Half of the 250 biggest muggers had fewer than 100.</p>';
+      return extra('rules', 'Who counts as a mugger', function () {
+        return box('big', 'Mugged in 30 days', '$ million') + box('en', 'Enemies', 'or more') + box('ab', 'Fights won abroad, 30 days', 'or more') +
+          '<p class="note">A player is added when they reach the first number. They are also added when they mugged $10 million in 30 days and reach the second or third.</p>' +
+          '<p class="note">Enemies alone are not enough. In early 2026 about 870 players had 100 or more, and only 1 in 3 of them mugged $70m or more in 3 months.</p>';
+      });
     },
-    power: function () { const c = cur.c; return '<div class="acts">' + btn('toggle', c.on ? 'Pause checking' : 'Resume checking') + '</div>'; },
+    power: function () { const c = cur.c; return '<div class="row"><b>' + (c.on ? 'Checking is on' : 'Checking is paused') + '</b>' + btn('toggle', c.on ? 'Pause checking' : 'Resume checking') + '</div>'; },
+    tos: function () {
+      const c = cur.c, own = c.ff && c.ffKey;
+      if (secs.tos === undefined) secs.tos = !myKey(); // shown while you still have to enter a key
+      return extra('tos', 'What happens with your key and data', function () {
+        return '<table class="tos"><tbody><tr><td>Data storage</td><td>Only on this device' + (c.ff ? '. FFScouter keeps its own records, listed in its data policy' : '') + '</td></tr><tr><td>Data sharing</td><td>' + (c.ff ? 'FFScouter gets the player IDs on your list. Nobody else gets anything' : 'Nobody') + '</td></tr><tr><td>Purpose of use</td><td>Your own trips and fights</td></tr>' +
+          '<tr><td>Key storage and sharing</td><td>Only on this device. Your Torn key is sent only to api.torn.com' + (c.ff && !own ? ' and ffscouter.com' : '') + (own ? '. Your FFScouter key is sent only to ffscouter.com' : '') + '</td></tr><tr><td>Key access level</td><td>Limited. A Public key works without cash, blood bags and your attack log</td></tr></tbody></table>';
+      });
+    },
     scan: function () {
-      const x = cur, ids = pageIds(), wait = {}, tried = autoScan(x.sit) ? asked : {}, early = onPeople() && !x.s.me && x.c.on && !!myKey(), full = Object.keys(asked).length >= ROUND; // early: your own status comes first
-      getQueue().items.forEach(function (i) { wait[i[0]] = 1; });
-      const todo = ids.filter(function (id) { return !knows(x.st[id]); }), left = todo.filter(function (id) { return wait[id]; }).length, tap = todo.filter(function (id) { return !early && !wait[id] && (!autoScan(x.sit) || tried[id] || full); });
-      const hits = ids.filter(function (id) { return x.c.list[id] || (knows(x.st[id]) && judge(x.st[id], x.c).hit); });
-      mark(hits);
-      const title = hits.length ? some(hits.length, 'mugger') + ' on this page' : left || early ? 'Looking for muggers\u2026' : todo.length ? 'Any muggers here?' : 'No muggers on this page';
-      const note = left ? 'Looking up ' + some(left, 'stranger') + '. Muggers get added to your list.' : tap.length ? (hits.length ? '' : 'Looks up mug history and enemies. Muggers are added to your list.') : todo.length ? '' : 'Everyone on this page has been looked up.';
-      return '<div class="card"><div class="head"><b>' + title + '</b>' + (left || !tap.length ? '' : btn('scan', 'Check ' + some(tap.length, 'player'), { main: 1 })) + '</div>' + (note ? '<p class="note">' + note + '</p>' : '') +
-        (hits.length ? '<div class="people">' + hits.map(function (id) { return x.c.list[id] ? person(id, x) : '<div class="p"><p class="note" style="padding:10px 0">' + esc(x.st[id].n) + ' was removed from your list by you</p></div>'; }).join('') + '</div>' : '') + '</div>';
+      const x = cur, g = x.page || { hits: [], left: 0, tap: 0, todo: 0 };
+      const note = g.left ? 'Looking up ' + some(g.left, 'stranger') + '. Muggers get added to your list.' : g.tap ? some(g.tap, 'player') + (g.tap === 1 ? ' hasn\u2019t' : ' haven\u2019t') + ' been looked up yet.' : 'Everyone on this page has been looked up.';
+      return (g.hits.length ? '<div class="people">' + g.hits.map(function (id) { return x.c.list[id] ? person(id, x) : '<div class="p"><p class="note" style="padding:6px 0">' + esc(x.st[id].n) + ' was removed from your list by you</p></div>'; }).join('') + '</div>' : '') +
+        '<div class="row"><span class="note">' + note + '</span>' + (!g.left && g.tap ? btn('scan', 'Check ' + some(g.tap, 'player'), { main: 1 }) : '') + '</div>';
     },
     prof: function () {
-      const x = cur, id = profId(), it = x.c.list[id], e = x.st[id], j = judge(e, x.c), o = odds(id, x.c, x.f);
-      let title = 'Is this player a mugger?', text = 'Looks up their mug history and enemies.';
-      if (looking === id) { title = 'Checking\u2026'; text = ''; }
-      else if (e && e.m30 != null) {
-        title = j.hit ? 'Active mugger' : e.m30 >= SMALL ? 'Mugs a little' : 'Not mugging right now';
-        const t = e.t && e.t[x.c.country];
-        text = 'Mugged ' + money(e.m30) + ' in 30 days and ' + money(e.mt) + ' in total. ' + some(e.en, 'enemy', 'enemies') + '. Won ' + some(e.a30, 'fight') + ' abroad in 30 days' + (t ? ', with ' + some(t, 'trip') + ' to ' + the(x.c.country) : '') + '.';
-      }
-      return '<div class="card"><div class="head"><b>' + esc(title) + '</b><div class="acts">' + (looking === id ? '' : btn('look', e ? 'Check again' : 'Check', { main: !e })) + (it ? btn('del', 'Stop tracking', { id: id }) : btn('track', 'Track', { id: id })) + '</div></div>' + (text ? '<p class="note">' + esc(text) + '</p>' : '') +
-        (o ? '<p class="note">' + esc(o[2] ? { ok: 'You can beat them', warn: 'Risky for you', bad: 'Too strong for you' }[o[0]] + ': fair fight ' + o[2].toFixed(2) + ', about ' + o[3] + ' stats' + aged(o) + '.' : 'FFScouter has no estimate for them.') + (e && e.cs ? ' They work at a 7-star clothing store, so a mug takes 75% less.' : '') + '</p>' : '') +
-        (it ? '<div>' + tagHtml(id, x, it.t) + '</div>' + tagger(id, x) : '') + '</div>';
+      const x = cur, id = profId(), it = x.c.list[id], e = x.st[id], o = odds(id, x.c, x.f), t = e && e.t && e.t[x.c.country];
+      return '<p>' + (looking === id ? 'Checking\u2026' : e && e.m30 != null ? history(e, it) + (t ? ' ' + some(t, 'trip') + ' to ' + esc(the(x.c.country)) + '.' : '') : 'Look up their mug history and enemies.') + '</p>' + (o ? '<p>' + fight(o) + '</p>' : '') + (it ? tagger(id, x) : '') +
+        '<div class="acts">' + (looking === id ? '' : btn('look', e ? 'Check again' : 'Check', { main: !e })) + (it ? btn('del', 'Stop tracking', { id: id }) : btn('track', 'Track', { id: id })) + '</div>';
     },
   };
 
-  /* ---------- the dashboard ---------- */
+  /* ---------- the panel under the line ---------- */
+  const part = function (k) { return '<section data-r="' + k + '"></section>'; };
   const TABS = {
-    trip: function () { return '<div class="cols"><div class="col"><section class="card" data-r="checks"></section><section class="card" data-r="near"></section><section class="card" data-r="form"></section></div><div class="col"><section class="card" data-r="steps"></section><section class="card" data-r="lands"></section></div></div>'; },
-    mug: function () { return '<div class="cols"><div class="col"><section class="card" data-r="ffset"></section><section class="card" data-r="ready"></section><section class="card" data-r="prey"></section></div><div class="col"><section class="card" data-r="score"></section></div></div>'; },
+    page: function () { return part('page'); },
+    trip: function () { return part('checks') + part('near') + part('form') + part('steps') + part('lands'); },
+    mug: function () { return part('ffset') + part('ready') + part('prey') + part('score'); },
     list: function () {
-      return '<section class="card"><div class="form"><label>Search<input type="search" data-i="find" value="' + esc(find) + '" placeholder="Name or ID" autocomplete="off"></label><label>Sort by<select data-i="sort">' + opts([['near', 'Closest danger'], ['m30', 'Mugged in 30 days'], ['en', 'Enemies'], ['a30', 'Fights won abroad'], ['trip', 'Trips to your country']].concat(getCfg().ff ? [['ff', 'Easiest to beat']] : []), sort) + '</select></label></div><div class="chips" data-r="chips"></div><div data-r="list"></div></section>';
+      return '<section><div class="form"><input type="search" data-i="find" value="' + esc(find) + '" placeholder="Name, ID or note" aria-label="Search" autocomplete="off"><select data-i="sort" aria-label="Sort by">' + opts([['near', 'Closest danger'], ['m30', 'Mugged in 30 days'], ['en', 'Enemies'], ['a30', 'Fights won abroad'], ['trip', 'Trips to your country']].concat(getCfg().ff ? [['ff', 'Easiest to beat']] : []), sort) + '</select></div><div class="chips" data-r="chips"></div><div data-r="list"></div></section>';
     },
     find: function () {
-      const src = function (title, note, action) { return '<div class="src"><div><b>' + title + '</b><span class="note">' + note + '</span></div>' + action + '</div>'; };
-      return '<section class="card" data-r="progress"></section><div class="cols"><section class="card"><h2>Fill your list</h2>' +
-        src('Everyone who mugged you', 'From your attack log. Always added.', btn('mine', 'Import')) +
-        src('The 250 biggest muggers of early 2026', 'From Glasnost\u2019s public ranking. Only the ones still mugging are added. About ' + Math.round(600 / getCfg().perMin) + ' minutes.', btn('top', 'Check')) +
-        src('Your Torn enemies list', 'Only the ones who mug are added.', btn('enemies', 'Check')) +
-        '<div class="src wide"><label>Player IDs, profile links or a copied forum list<textarea data-i="ids" placeholder="1234567, 2345678"></textarea></label>' + btn('ids', 'Add players') + '</div>' +
-        '<div class="src wide"><label>A whole faction<span class="pair"><input data-i="fac" placeholder="Faction ID or link" autocomplete="off">' + btn('fac', 'Check') + '</span></label></div>' +
-        '<p class="note">The people list abroad is checked by itself. On a profile, a faction page or in player search, tap Check.</p></section><section class="card" data-r="rules"></section></div>';
+      const src = function (title, note, action) { return '<div class="row"><p><b>' + title + '</b><br><span class="note">' + note + '</span></p>' + action + '</div>'; };
+      return part('progress') + '<section>' + src('Everyone who mugged you', 'From your attack log', btn('mine', 'Import')) +
+        src('The 250 biggest muggers', 'Glasnost\u2019s ranking of early 2026, about ' + Math.round(600 / getCfg().perMin) + ' min', btn('top', 'Check')) + src('Your Torn enemies list', 'Only the ones who mug are added', btn('enemies', 'Check')) + '</section>' +
+        '<section><span class="pair"><textarea data-i="ids" aria-label="Player IDs, profile links or a copied forum list" placeholder="Player IDs, profile links or a copied forum list"></textarea>' + btn('ids', 'Add') + '</span><span class="pair"><input data-i="fac" aria-label="Faction ID or link" placeholder="Faction ID or link" autocomplete="off">' + btn('fac', 'Check') + '</span></section>' + part('rules');
     },
     set: function () {
-      const c = getCfg(), tick = function (k, text) { return '<label class="tick"><input type="checkbox" data-c="' + k + '"' + (c[k] ? ' checked' : '') + '>' + text + '</label>'; }, own = c.ff && c.ffKey;
-      return '<div class="cols"><div class="col"><section class="card"><h2>API key</h2><p class="note">' + (myKey() ? 'A key is set. Paste a new one only to replace it.' : 'Make a Limited key in Torn under Settings, API Keys, then paste it here.') + '</p><span class="pair"><input type="password" data-i="key" autocomplete="off" aria-label="API key" placeholder="16 letters and numbers">' + btn('key', 'Save') + '</span></section>' +
-        '<section class="card" data-r="ffset"></section>' +
-        '<section class="card"><h2>Alerts</h2>' + tick('al', 'Tell me about active muggers on a trip') + '<p class="note">Once shortly before you land. After that only when someone new is active there while you carry more than $2 million, at most every 10 minutes.</p>' + (c.ff ? tick('soft', 'Leave out the ones I can beat') : '') + tick('sound', 'Sound and vibration') +
-        (app() ? tick('lock', 'Alerts on a locked phone') + '<p class="note">5 minutes before you land, and before your hospital time abroad ends, your phone reminds you to open Torn. After take-off, or after going into hospital, keep Torn open for a few seconds until you see \u201cPhone alert set\u201d. ' + (c.lock ? '' : 'While this is off, alerts only work with Torn open. ') + 'New muggers are only found while Torn is open.</p>' : '<p class="note">You also get told when your hospital time abroad is about to end. On a PC, alerts only work while Torn is open.</p>') + (window.Notification && !window.flutter_inappwebview ? '<div class="acts">' + btn('notif', 'Allow PC notifications') + '</div>' : '') + '</section></div>' +
-        '<div class="col"><section class="card"><h2>Checking</h2><div data-r="power"></div>' + tick('auto', 'Look up strangers on the people list abroad') + '<div class="form"><label>Calls a minute<input type="number" inputmode="numeric" min="5" max="80" data-c="perMin" value="' + c.perMin + '"></label><label>Spare cash, %<input type="number" inputmode="numeric" min="0" max="50" data-c="spare" value="' + c.spare + '"></label></div><p class="note">Torn allows 100 calls a minute across all your scripts together. Checking runs only while Torn is open on this device.</p></section>' +
-        '<section class="card"><h2>Phone and PC</h2><p class="note">Each device keeps its own list. Copy a backup on one and restore it on the other. Your keys are not in it.</p><div class="acts">' + btn('copy', 'Copy backup') + '</div><label>Restore a backup<textarea data-i="back" placeholder="Paste the backup here"></textarea></label><div class="acts">' + btn('back', 'Restore') + '</div></section>' +
-        '<section class="card"><h2>Your data</h2><table class="tos"><tbody><tr><td>Data storage</td><td>Only on this device' + (c.ff ? '. FFScouter keeps its own records, listed in its data policy' : '') + '</td></tr><tr><td>Data sharing</td><td>' + (c.ff ? 'FFScouter gets the player IDs on your list. Nobody else gets anything' : 'Nobody') + '</td></tr><tr><td>Purpose of use</td><td>Your own trips and fights</td></tr>' +
-        '<tr><td>Key storage and sharing</td><td>Only on this device. Your Torn key is sent only to api.torn.com' + (c.ff && !own ? ' and ffscouter.com' : '') + (own ? '. Your FFScouter key is sent only to ffscouter.com' : '') + '</td></tr><tr><td>Key access level</td><td>Limited. A Public key works without cash, blood bags and your attack log</td></tr></tbody></table><p class="note">Mugger Watch ' + V + '</p></section></div></div>';
+      const c = getCfg(), tick = function (k, text) { return '<label class="tick"><input type="checkbox" data-c="' + k + '"' + (c[k] ? ' checked' : '') + '>' + text + '</label>'; };
+      return '<section><span class="pair"><input type="password" data-i="key" autocomplete="off" aria-label="Torn API key" placeholder="' + (myKey() ? 'Torn key is set. Paste to replace' : 'Paste a Limited Torn key') + '">' + btn('key', 'Save') + '</span></section>' + part('tos') + part('ffset') +
+        '<section><h2>Alerts</h2>' + tick('al', 'Active muggers on a trip') + (c.ff ? tick('soft', 'Leave out the ones I can beat') : '') + tick('sound', 'Sound and vibration') + (app() ? tick('lock', 'Alerts on a locked phone') : '') +
+        '<p class="note">You get one shortly before you land. After that only when someone new is active there while you carry more than $2 million, at most every 10 minutes. You also get one before your hospital time abroad ends.' +
+        (app() ? ' For the locked phone, keep Torn open for a few seconds after take-off or going into hospital, until you see \u201cPhone alert set\u201d. ' + (c.lock ? '' : 'While this is off, alerts only work with Torn open. ') : ' On a PC, alerts only work while Torn is open.') + '</p>' + (window.Notification && !window.flutter_inappwebview ? '<div class="acts">' + btn('notif', 'Allow PC notifications') + '</div>' : '') + '</section>' +
+        '<section><h2>Show the line on</h2>' + tick('onProf', 'Profiles') + tick('onLists', 'Faction, search and bounty pages') + '</section>' +
+        '<section><div data-r="power"></div>' + tick('auto', 'Look up strangers on the people list abroad') + '<div class="form"><label>Calls a minute<input type="number" inputmode="numeric" min="5" max="80" data-c="perMin" value="' + c.perMin + '"></label><label>Spare cash, %<input type="number" inputmode="numeric" min="0" max="50" data-c="spare" value="' + c.spare + '"></label></div><p class="note">Torn allows 100 calls a minute across all your scripts. Checking only runs while Torn is open.</p></section>' +
+        '<section><div class="row"><p><b>Phone and PC</b><br><span class="note">Each keeps its own list. Your keys are not in the backup.</span></p>' + btn('copy', 'Copy backup') + '</div><span class="pair"><textarea data-i="back" aria-label="Restore a backup" placeholder="Paste a backup here"></textarea>' + btn('back', 'Restore') + '</span></section>';
     },
   };
+  const toTop = function () { const n = dash && dash.b.querySelector('.in'); if (n) n.scrollTop = 0; };
   function setTab(t) {
     tab = t;
     if (!dash) return;
     Array.prototype.forEach.call(dash.b.querySelectorAll('[role=tab]'), function (n) { n.setAttribute('aria-selected', String(n.getAttribute('data-id') === t)); });
     dash.b.querySelector('main').innerHTML = '<div data-r="msg" role="status"></div>' + TABS[t]();
-    dash.b.firstChild.scrollTop = 0;
+    toTop();
     draw(true);
   }
   function openDash(t) {
-    if (dash) { if (t) setTab(t); return; }
-    dash = hosts.dash = host('dash');
-    dash.b.innerHTML = '<div class="dash" role="dialog" aria-modal="true" aria-label="Mugger Watch"><header><div><h1>Mugger Watch</h1><p class="note" data-r="state"></p></div>' + btn('close', 'Close') + '</header><nav class="tabs"><div role="tablist">' +
-      [['trip', 'Trip'], ['mug', 'Targets'], ['list', 'Muggers'], ['find', 'Find'], ['set', 'Settings']].map(function (v) { return '<button role="tab" aria-selected="false" data-a="tab" data-id="' + v[0] + '">' + v[1] + '</button>'; }).join('') + '</div></nav><main></main></div>';
-    document.body.appendChild(dash.h);
-    dash.lock = document.documentElement.style.overflow;
-    document.documentElement.style.overflow = 'hidden';
-    msg = '';
-    const c = getCfg();
-    setTab(t || (!myKey() || !c.on ? 'set' : !Object.keys(c.list).length ? 'find' : tab === 'set' || tab === 'find' ? 'trip' : tab));
-    dash.b.querySelector('[data-a=close]').focus({ preventScroll: true });
+    const own = kind === 'trip' ? '' : 'page';
+    if (!hosts.panel) return;
+    if (!dash) {
+      const n = document.createElement('div');
+      dash = hosts.panel; n.className = 'in'; msg = '';
+      n.innerHTML = '<div class="tabs" role="tablist">' + (own ? [['page', kind === 'prof' ? 'Player' : 'This page']] : []).concat([['trip', 'Trip'], ['mug', 'Targets'], ['list', 'Muggers'], ['find', 'Find'], ['set', GEAR]]).map(function (v) { return '<button role="tab" aria-selected="false" data-a="tab" data-id="' + v[0] + '"' + (v[0] === 'set' ? ' aria-label="Settings"' : '') + '>' + v[1] + '</button>'; }).join('') + '</div><main></main><div class="foot" data-r="state"></div>';
+      dash.b.firstChild.appendChild(n);
+      if (!t) t = !myKey() ? 'set' : own || (Object.keys(getCfg().list).length ? tab === 'mug' || tab === 'list' ? tab : 'trip' : 'find');
+    }
+    if (t) setTab(t);
   }
   function closeDash() {
     if (!dash) return;
-    document.documentElement.style.overflow = dash.lock || '';
-    dash.h.remove();
-    delete hosts.dash;
+    dash.b.querySelector('.in').remove();
     dash = null;
   }
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && dash) closeDash(); });
+  // Open or minimized: remembered for each kind of page.
+  const keepOpen = function (v) { editCfg(function (c) { c.open = Object.assign({}, c.open); c.open[kind] = v; }); };
 
   /* ---------- drawing ---------- */
   const hosts = {};
@@ -1356,7 +1406,7 @@ ol b{color:var(--ink);font-weight:600}
     r.appendChild(st); r.appendChild(b);
     b.addEventListener('pointerdown', function () { pressed = Date.now(); });
     b.addEventListener('click', onClick); b.addEventListener('change', onChange); b.addEventListener('input', onInput);
-    b.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); });
+    b.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); if (e.key === 'Escape' && dash) { DO.close(); draw(true); } });
     return { h: h, b: b };
   }
   function put(el, html) {
@@ -1365,25 +1415,29 @@ ol b{color:var(--ink);font-weight:600}
     if (inside && /^(INPUT|SELECT|TEXTAREA)$/.test(now.tagName)) return;
     const a = inside ? now.getAttribute('data-a') : '', id = inside ? now.getAttribute('data-id') : '';
     el._h = html; el.innerHTML = html;
-    if (a) { const n = Array.prototype.filter.call(el.querySelectorAll('[data-a]'), function (v) { return v.getAttribute('data-a') === a && v.getAttribute('data-id') === id; })[0]; if (n) n.focus({ preventScroll: true }); }
+    if (a) { const n = Array.prototype.filter.call(el.querySelectorAll('[data-a]'), function (v) { return v.getAttribute('data-a') === a && v.getAttribute('data-id') === id; })[0] || (/^(open|close)$/.test(a) && el.querySelector('.tog')); if (n) n.focus({ preventScroll: true }); }
   }
   function draw(force) {
     if (force !== true && Date.now() - pressed < 700) return; // do not redraw under a finger
     if (force === true) Object.keys(kept).forEach(function (k) { delete kept[k]; });
     banner();
-    const on = Object.keys(hosts).filter(function (k) { return hosts[k].h.isConnected; });
-    if (!on.length) return;
+    if (!hosts.panel || !hosts.panel.h.isConnected) return;
     cur = look();
-    on.forEach(function (k) { Array.prototype.forEach.call(hosts[k].b.querySelectorAll('[data-r]'), function (el) { put(el, PART[el.getAttribute('data-r')]()); }); });
+    Array.prototype.forEach.call(hosts.panel.b.querySelectorAll('[data-r]'), function (el) { put(el, PART[el.getAttribute('data-r')]()); });
   }
   let ban = null;
+  // A mugger alert leaves by itself after 15 seconds on screen. The line on the page keeps showing who is there.
   function banner() {
     const s = getState(), text = s.banner;
-    if (!text) { if (ban) { ban.h.remove(); ban = null; } return; }
-    if (ban && ban.t === text && ban.h.isConnected) return;
-    if (ban) ban.h.remove();
-    ban = host('ban'); ban.t = text;
-    ban.b.innerHTML = '<div class="ban" role="alert"><span>' + esc(text) + '</span>' + (s.rank === 2 ? '<button class="alt" data-a="mute">Mute trip</button>' : '') + '<button data-a="seen">OK</button></div>';
+    if (ban && (!text || ban.t !== text)) { ban.h.remove(); ban = null; }
+    if (!text) return;
+    if (ban && ban.h.isConnected) {
+      if (document.hidden) ban.at = Date.now();
+      else if (s.rank === 2 && Date.now() - ban.at > 15000) { DO.seen(); ban.h.remove(); ban = null; }
+      return;
+    }
+    ban = host('ban'); ban.t = text; ban.at = Date.now();
+    ban.b.innerHTML = '<div class="ban" role="alert"><span>' + esc(text) + '</span>' + (s.rank === 2 ? '<button data-a="mute">Mute trip</button>' : '') + '<button data-a="seen">OK</button></div>';
     document.body.appendChild(ban.h);
   }
 
@@ -1395,14 +1449,7 @@ ol b{color:var(--ink);font-weight:600}
     return root ? Array.prototype.map.call(root.querySelectorAll('a[href*="XID="]'), function (a) { return [(a.getAttribute('href').match(/XID=(\d+)/) || [])[1], a]; }).filter(function (v) { return v[0] && v[0] !== me; }) : [];
   }
   const pageIds = function () { const o = {}; links().forEach(function (v) { o[v[0]] = 1; }); return Object.keys(o); };
-  function mark(hits) { links().forEach(function (v) { const w = hits.indexOf(v[0]) >= 0 ? '2px solid #e5575a' : ''; if (v[1].style.outline !== w) v[1].style.outline = w; }); }
-  function show(name, root, want) {
-    let o = hosts[name];
-    if (!want) { if (o && o.h.isConnected) o.h.remove(); return; }
-    if (!o) { o = hosts[name] = host(name); o.b.innerHTML = '<div data-r="' + name + '"></div>'; }
-    if (o.h.isConnected) return;
-    if (name !== 'panel' && hosts.panel && hosts.panel.h.isConnected) hosts.panel.h.insertAdjacentElement('afterend', o.h); else root.insertBefore(o.h, root.firstChild);
-  }
+  function mark(hits) { links().forEach(function (v) { const w = hits.indexOf(v[0]) >= 0 ? '1px solid #e5575a' : ''; if (v[1].style.outline !== w) v[1].style.outline = w; }); }
   // Everyone on the people list abroad is in your country, so a listed mugger there needs no first check.
   const born = Date.now(), asked = {}, ROUND = 60;
   const autoScan = function (sit) { const c = getCfg(); return c.auto && c.on && !!myKey() && onPeople() && sit.phase === 'abroad' && !!sit.me.c; };
@@ -1417,14 +1464,23 @@ ol b{color:var(--ink);font-weight:600}
     const todo = ids.filter(function (id) { return !asked[id] && !knows(st[id]); }).slice(0, Math.max(0, ROUND - Object.keys(asked).length));
     if (todo.length) { todo.forEach(function (id) { asked[id] = 1; }); enqueue(todo, 'page'); }
   }
+  // Which line this page gets: 'prof' on a profile, 'list' where players are listed, 'trip' for your own trip, or none.
+  function kindOf(c, sit) {
+    const id = profId(), going = sit.phase === 'out' || sit.phase === 'abroad';
+    if (id) return c.onProf && Number(id) !== (getState().me || {}).id ? 'prof' : '';
+    if (onPeople() || (c.onLists && onLists() && !onTravel())) { if (pageIds().length) return 'list'; }
+    return onTravel() || (going && (onHome() || onPeople())) ? 'trip' : '';
+  }
   function place() {
     const root = pageRoot();
     if (!root) return;
-    const sit = situation(getCfg(), getState()), going = sit.phase === 'out' || sit.phase === 'abroad', id = profId();
-    show('panel', root, onTravel() || (going && (onHome() || onPeople())));
+    const c = getCfg(), sit = situation(c, getState()), k = kindOf(c, sit);
+    let o = hosts.panel;
     if (onPeople()) scanPeople(sit);
-    show('scan', root, onLists() && pageIds().length > 0);
-    show('prof', root, !!id && Number(id) !== (getState().me || {}).id);
+    if (!k) { if (o && o.h.isConnected) { closeDash(); o.h.remove(); } return; }
+    if (!o) { o = hosts.panel = host('panel'); o.b.innerHTML = '<div class="box"><div data-r="bar"></div></div>'; kind = ''; }
+    if (!o.h.isConnected) root.insertBefore(o.h, root.firstChild);
+    if (k !== kind) { closeDash(); kind = k; openId = ''; if ((c.open || {})[k]) openDash(); }
   }
 
   /* ---------- taps ---------- */
@@ -1437,31 +1493,30 @@ ol b{color:var(--ink);font-weight:600}
   }
   const field = function (k) { return dash.b.querySelector('[data-i="' + k + '"]'); };
   const DO = {
-    open: function (id) { openDash(id); },
-    close: closeDash,
+    open: function (id) { openDash(id); keepOpen(1); },
+    close: function () { closeDash(); keepOpen(0); },
     tab: function (id) { msg = ''; setTab(id); },
+    sec: function (id) { secs[id] = !secs[id]; },
     seen: function () { editState(function (s) { s.banner = ''; s.rank = 0; }); },
     mute: function () { editState(function (s) { s.mute = 1; s.banner = ''; s.rank = 0; }); },
     unmute: function () { editState(function (s) { s.mute = 0; }); },
     ffgo: function () {
       const k = field('ffkey').value.trim();
-      if (!/^[A-Za-z0-9]{16}$/.test(k)) { msg = 'An FFScouter key is 16 letters and numbers.'; return; }
-      connect(k);
+      if (!/^[A-Za-z0-9]{16}$/.test(k)) { msg = 'An FFScouter key is 16 letters and numbers.'; toTop(); return; }
+      connect(k); toTop();
     },
-    ffsame: function () { connect(''); },
+    ffsame: function () { connect(''); toTop(); },
     ffagain: function () { editScores(function (s) { s.err = ''; s.hold = 0; s.stop = 0; s.at = 0; }); scores(); },
     ffoff: function () { editCfg(function (c) { c.ff = false; c.ffKey = ''; c.soft = false; }); save(SCORES, JSON.parse(SCORES0S)); if (sort === 'ff') sort = 'near'; setTab(tab); msg = 'FFScouter is disconnected. Its key and scores are gone from this device.'; },
     aims: function () { aims += 10; },
+    nears: function () { nears = 999; },
     toggle: function () { editCfg(function (c) { c.on = !c.on; }); editState(function (s) { s.hold = 0; s.err = ''; }); },
-    row: function (id) {
-      if (dash && tab === 'list') { openId = openId === id ? '' : id; return; }
-      openId = id; filter = 'All'; find = getCfg().list[id].n || id; openDash('list');
-    },
-    land: function (id) { if (situation(getCfg(), getState()).phase === 'out') return; editCfg(function (c) { c.country = id; }); dash.b.firstChild.scrollTop = 0; },
+    row: function (id) { openId = openId === id ? '' : id; },
+    land: function (id) { if (situation(getCfg(), getState()).phase === 'out') return; editCfg(function (c) { c.country = id; }); toTop(); },
     filter: function (id) { filter = id; shown = 40; },
     more: function () { shown += 40; },
     del: function (id) { const n = (getCfg().list[id] || {}).n || id; drop(id); if (openId === id) openId = ''; if (dash) msg = n + ' removed. Checks won\u2019t add them again.'; },
-    track: function (id) { add([[id, (getStats()[id] || {}).n || '']], 'ids'); if (!getStats()[id]) DO.look(); },
+    track: function (id) { const i = id || profId(); add([[i, (getStats()[i] || {}).n || '']], 'ids'); if (!getStats()[i]) DO.look(); },
     tag: function (v) {
       const id = v.split(':')[0], t = v.slice(id.length + 1);
       editCfg(function (c) {
@@ -1478,12 +1533,13 @@ ol b{color:var(--ink);font-weight:600}
       lookup(id, true).catch(function (e) { if (!e || e.code === undefined) boom('profile', e); }).then(function () { return getCfg().ff ? scores([id]) : 0; }).then(function () { looking = ''; draw(true); });
     },
     scan: function () { if (!myKey()) { openDash('set'); return; } enqueue(pageIds().filter(function (id) { return !knows(getStats()[id]); }), 'page'); },
-    mine: function () { importMine(); },
-    enemies: function () { importEnemies(); },
-    top: function () { enqueue(TOP.split(','), 'top'); msg = ''; dash.b.firstChild.scrollTop = 0; },
-    fac: function () { importFaction(field('fac').value); },
+    mine: function () { importMine(); toTop(); },
+    enemies: function () { importEnemies(); toTop(); },
+    top: function () { enqueue(TOP.split(','), 'top'); msg = ''; toTop(); },
+    fac: function () { importFaction(field('fac').value); toTop(); },
     ids: function () {
       const ids = idsIn(field('ids').value);
+      toTop();
       if (!ids.length) { msg = 'Type a player ID, for example 1234567.'; return; }
       const n = add(ids.map(function (i) { return [i, '']; }), 'ids');
       enqueue(ids, 'ids'); field('ids').value = ''; msg = some(n, 'player') + ' added.' + (n < ids.length ? ' The rest were already on your list.' : '');
@@ -1494,16 +1550,18 @@ ol b{color:var(--ink);font-weight:600}
       if (!/^[A-Za-z0-9]{16}$/.test(k)) { msg = 'A Torn key is 16 letters and numbers.'; return; }
       editCfg(function (c) { c.key = k; c.on = true; });
       editState(function (s) { s.err = ''; s.hold = 0; s.lv = 0; s.single = 0; s.me = null; });
+      delete secs.tos;
       setTab('set'); msg = Object.keys(getCfg().list).length ? 'Key saved.' : 'Key saved. Now open Find to fill your list.';
     },
-    notif: function () { Notification.requestPermission().then(function (r) { tell(r === 'granted' ? 'Notifications are on.' : 'Your browser is blocking notifications.'); }); },
+    notif: function () { Notification.requestPermission().then(function (r) { toTop(); tell(r === 'granted' ? 'Notifications are on.' : 'Your browser is blocking notifications.'); }); },
     copy: function () {
       const c = getCfg(), o = {};
       ['list', 'skip', 'buy', 'country', 'spare', 'big', 'en', 'ab', 'tags', 'ffMax'].forEach(function (k) { o[k] = c[k]; });
-      toClipboard('MW2.' + btoa(unescape(encodeURIComponent(JSON.stringify(o))))).then(function () { tell('Backup copied. Open this page on the other device and restore it there.'); }, function () { tell('Your browser blocked copying.'); });
+      toClipboard('MW2.' + btoa(unescape(encodeURIComponent(JSON.stringify(o))))).then(function () { toTop(); tell('Backup copied. Open Torn on the other device and restore it there.'); }, function () { toTop(); tell('Your browser blocked copying.'); });
     },
     back: function () {
       let o = null;
+      toTop();
       try { o = JSON.parse(decodeURIComponent(escape(atob(field('back').value.trim().replace(/^MW2\./, ''))))); } catch (e) { o = null; }
       if (o && o.list) Object.keys(o.list).forEach(function (id) { if (!/^\d{1,9}$/.test(id)) delete o.list[id]; });
       if (!o || !o.list) { msg = 'That isn\u2019t a Mugger Watch backup. Copy it again and paste all of it.'; return; }
@@ -1557,4 +1615,4 @@ ol b{color:var(--ink);font-weight:600}
   });
   }
 })();
-// ===== END OF MUGGER WATCH 2.2.0 (if you can see this line, the whole script was copied) =====
+// ===== END OF MUGGER WATCH 2.3.0 (if you can see this line, the whole script was copied) =====
